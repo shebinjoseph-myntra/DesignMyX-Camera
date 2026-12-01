@@ -48,7 +48,7 @@ export function createBooth(els, ui){
   const setSeg=(msg)=>ui.seg&&ui.seg(msg);
   const emitState=()=>ui.state&&ui.state({running,busy,starting});
   const todayStr=new Date().toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"}).toUpperCase();
-  let starting=false, destroyed=false;
+  let starting=false, destroyed=false, visionStartTimer=null, visionStartFrame=null, startupEpoch=0;
 
   let stream=null, running=false, busy=false, rafId=null, captureEpoch=0;
   let handLandmarker=null, lastHands=[], segKind="selfie";
@@ -313,7 +313,7 @@ export function createBooth(els, ui){
     R.ribbons.forEach(r=>{ R.scene.remove(r.root); r.dispose(); });
     R.ribbons=ribbonDefs.map(d=>{ const r=new Ribbon(d); R.scene.add(r.root); return r; }); }
   function applyCfg(){ params.twist=cfg.twist; params.speed=cfg.speed; ribbonDefs=defsFromCfg(cfg); if(R3D) rebuildRibbons(); }
-  function sizeRibbonCanvas(){ const R=initRibbon3D(); if(!R) return;
+  function sizeRibbonCanvas(){ const R=R3D; if(!R) return;
     const w=stage.clientWidth, h=stage.clientHeight;
     if(!w||!h) return; // stage is detached/hidden right now — keep the last good size instead of shrinking to a few pixels
     R.renderer.setPixelRatio(Math.min((ui.maxDpr&&ui.maxDpr())||2,window.devicePixelRatio||1)); R.renderer.setSize(w,h,false);
@@ -340,7 +340,7 @@ export function createBooth(els, ui){
     if(hi){ R.renderer.setSize(ow,oh,false); sizeRibbonCanvas(); }
   }
   function renderRibbons(){
-    if(!isRibbonFrame()) return;
+    if(!isRibbonFrame() || (segEnabled&&!maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency))) return;
     const R=initRibbon3D(); if(!R) return;
     const now=performance.now(); const dt=Math.min((now-rbLast)/1000,1/20); rbLast=now; rbT+=dt*params.speed;
     const ph=TAU*(rbT/params.loop);
@@ -484,22 +484,24 @@ export function createBooth(els, ui){
     if(detector&&segmenter) return;
     if(modelLoading) return modelLoading;
     modelLoading=(async()=>{
-      setStatus("loading","Loading vision engine…");
-      const vision=await FilesetResolver.forVisionTasks(WASM);
+      // Audience mode has no face-name tags. Only fetch the main-thread runtime
+      // for tools that need it; person tracking loads its own runtime in the worker.
+      let visionPromise;
+      const visionFiles=()=>visionPromise??=FilesetResolver.forVisionTasks(WASM);
       // face detector — try each candidate URL
       detector=null; let faceErr="";
-      for(const url of performanceProfile.mobile && ui.isAudience?.()?[]:FACE_MODELS){
-        try{ detector=await FaceDetector.createFromOptions(vision,{
+      for(const url of ui.isAudience?.()?[]:FACE_MODELS){
+        try{ detector=await FaceDetector.createFromOptions(await visionFiles(),{
           baseOptions:{modelAssetPath:url,delegate:"GPU"}, runningMode:"VIDEO", minDetectionConfidence:0.5 }); break;
         }catch(e){ faceErr=(e&&e.message||e)+""; }
       }
-      if(!detector && !performanceProfile.mobile) setStatus("err","Face model failed to load");
+      if(destroyed){detector?.close();return;}
       // segmenter — try each URL × GPU/CPU
       setSeg("Loading segmentation model…"); segmenter=null; let segErr="";
       try{segmenter=await createWorkerSegmenter({wasm:WASM,models:performanceProfile.mobile?SEG_MODELS.filter(url=>!url.includes("multiclass")):SEG_MODELS,inferenceEdge:performanceProfile.inferenceEdge});segKind=segmenter.kind;if(destroyed){segmenter.close();return;}}catch(error){segErr=String(error);}
       outer: for(const url of segmenter||performanceProfile.mobile?[]:SEG_MODELS){
         for(const delegate of ["GPU","CPU"]){
-          try{ segmenter=await ImageSegmenter.createFromOptions(vision,{
+          try{ segmenter=await ImageSegmenter.createFromOptions(await visionFiles(),{
             baseOptions:{modelAssetPath:url,delegate}, runningMode:"VIDEO",
             outputCategoryMask:true, outputConfidenceMasks:true }); segKind=/multiclass/.test(url)?"multi":"selfie"; break outer;
           }catch(e){ segErr=(e&&e.message||e)+""; }
@@ -509,7 +511,7 @@ export function createBooth(els, ui){
       handLandmarker=null;
       outerH: for(const url of segmenter?.worker||performanceProfile.mobile?[]:HAND_MODELS){
         for(const delegate of ["GPU","CPU"]){
-          try{ handLandmarker=await HandLandmarker.createFromOptions(vision,{ baseOptions:{modelAssetPath:url,delegate}, runningMode:"VIDEO", numHands:4 }); break outerH; }
+          try{ handLandmarker=await HandLandmarker.createFromOptions(await visionFiles(),{ baseOptions:{modelAssetPath:url,delegate}, runningMode:"VIDEO", numHands:4 }); break outerH; }
           catch(e){}
         }
       }
@@ -566,27 +568,40 @@ export function createBooth(els, ui){
   // ---------- camera ----------
   async function start(){
     if(starting||running) return;
+    const startEpoch=++startupEpoch;
     starting=true; emitState(); setFoot("","");
     if(!window.isSecureContext){ return fail("Insecure origin — camera needs http://localhost or https://."); }
     if(!navigator.mediaDevices?.getUserMedia){ return fail("No camera API in this context."); }
-    try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:performanceProfile.mobile?1280:1920},height:{ideal:performanceProfile.mobile?720:1080},frameRate:{ideal:30,max:30}},audio:false}); }
-    catch(err){ const n=err?.name||"Error"; const m={NotAllowedError:"Permission blocked — allow the camera in the address bar and reload.",NotReadableError:"Camera busy in another app.",NotFoundError:"No camera found."}[n]; return fail(n+(m?" — "+m:"")); }
-    if(destroyed){ stream.getTracks().forEach(t=>t.stop()); stream=null; return; }
+    let openedStream;
+    try{ openedStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:performanceProfile.mobile?1280:1920},height:{ideal:performanceProfile.mobile?720:1080},frameRate:{ideal:30,max:30}},audio:false}); }
+    catch(err){ if(destroyed||startEpoch!==startupEpoch)return; const n=err?.name||"Error"; const m={NotAllowedError:"Permission blocked — allow the camera in the address bar and reload.",NotReadableError:"Camera busy in another app.",NotFoundError:"No camera found."}[n]; return fail(n+(m?" — "+m:"")); }
+    if(destroyed||startEpoch!==startupEpoch){ openedStream.getTracks().forEach(t=>t.stop()); return; }
+    stream=openedStream;
     video.srcObject=stream; try{ await video.play(); }catch(e){}
+    if(destroyed || startEpoch!==startupEpoch) return;
     stage.dataset.cam="on";
-    try{ if(document.fonts?.ready) await document.fonts.ready; }catch(e){}
-    sizeScene(); initRibbon3D(); sizeRibbonCanvas();
-    try{ await loadModel(); }
-    catch(e){ fail("Vision engine couldn't load (needs CDN access on first run): "+(e?.message||e)); }
-    if(destroyed) return;
+    sizeScene();
     running=true; starting=false; setStatus("live","Camera live"); emitState();
     setFoot("","Click each face to name it, then press the button.");
-    if(segEnabled && !segmenter){ setFoot("warn","Person tracking is unavailable. Ribbons are hidden while behind-person mode is enabled to keep the camera view clear."); }
     lastVideoTime=-1;haveMask=false;maskHistory=null;maskUpdatedAt=-Infinity;lastSegAt=-Infinity;
     rafId=requestAnimationFrame(loop);
+    // Let the first camera frame paint before optional vision/model downloads begin.
+    // Fonts and AR initialization must never gate a working camera.
+    visionStartFrame=requestAnimationFrame(()=>{
+      visionStartFrame=null;
+      visionStartTimer=setTimeout(()=>{
+        visionStartTimer=null;
+        if(!running||destroyed)return;
+        void loadModel().catch(()=>{
+          if(!destroyed)setSeg("AR effects unavailable — camera is still ready.");
+        });
+      },0);
+    });
   }
   function stop(){
-    captureEpoch++; busy=false; countEl.dataset.on="0";
+    startupEpoch++;captureEpoch++; busy=false; countEl.dataset.on="0";
+    clearTimeout(visionStartTimer);visionStartTimer=null;
+    cancelAnimationFrame(visionStartFrame);visionStartFrame=null;
     running=false; starting=false; if(rafId) cancelAnimationFrame(rafId);
     if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
     stage.dataset.cam="off"; setStatus("idle","Camera off"); emitState();
@@ -672,7 +687,7 @@ export function createBooth(els, ui){
     const cap=(ui.fpsCap&&ui.fpsCap())||0; // optional frame-rate cap (the 3D booth asks for 30)
     if(cap && ts-lastLoopT<1000/cap-3){ rafId=requestAnimationFrame(loop); return; }
     lastLoopT=ts;
-    if(import.meta.env.DEV&&(!qaLogged||new URLSearchParams(location.search).has("perf"))){
+    if(import.meta.env?.DEV&&(!qaLogged||new URLSearchParams(location.search).has("perf"))){
     if(!qaStart)qaStart=ts;qaFrames++;if(qaLast)qaTimes.push(ts-qaLast);qaLast=ts;
     if(ts-qaStart>6000){qaTimes.sort((a,b)=>a-b);console.info(`BOOTH PERFORMANCE worker=${!!segmenter?.worker} delegate=${segmenter?.delegate||"main"} fps=${(qaFrames*1000/(ts-qaStart)).toFixed(1)} p95=${qaTimes[Math.floor(qaTimes.length*.95)]?.toFixed(1)}ms mask=${haveMask} maskLatency=${maskLatency.toFixed(0)}ms`);qaStart=ts;qaFrames=0;qaTimes=[];qaLogged=true;}
     }
@@ -744,7 +759,7 @@ export function createBooth(els, ui){
     const stillLive=()=>!destroyed&&epoch===captureEpoch&&video.srcObject===shotStream&&canCaptureVideo(video,{running,starting});
     const abortCapture=()=>{ if(epoch===captureEpoch){ busy=false; countEl.dataset.on="0"; emitState(); ui.captureCancelled&&ui.captureCancelled(); } return false; };
     busy=true; emitState(); hideEditor();
-    try{ if(document.fonts?.ready) await document.fonts.ready; }catch(e){}
+    try{ if(!ui.isAudience?.() && document.fonts?.ready) await document.fonts.ready; }catch(e){}
     if(!stillLive()) return abortCapture();
     const from=(ui.countFrom&&ui.countFrom())||COUNT_FROM;
     for(let n=from;n>=1;n--){
@@ -826,7 +841,7 @@ export function createBooth(els, ui){
   window.addEventListener("resize",onResize);
   function relayout(){ if(running){ sizeScene(); sizeRibbonCanvas(); renderOverlay(); } }
   function destroy(){
-    destroyed=true; ro&&ro.disconnect(); window.removeEventListener("resize",onResize); clearTimeout(cfgTimer);
+    destroyed=true;startupEpoch++;clearTimeout(visionStartTimer);cancelAnimationFrame(visionStartFrame); ro&&ro.disconnect(); window.removeEventListener("resize",onResize); clearTimeout(cfgTimer);
     if(rafId) cancelAnimationFrame(rafId);
     if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
     try{ R3D&&R3D.renderer.dispose(); }catch(e){}
