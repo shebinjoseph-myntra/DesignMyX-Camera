@@ -2,6 +2,15 @@
 
 A mobile V5 photo booth and live, moderated event wall for designMYX. Guests capture a Polaroid, optionally download it, and submit their name/photo for approval. Only approved photos appear on the wall.
 
+## Live frontend preview on GitHub Pages
+
+- Camera: https://shebinjoseph-myntra.github.io/DesignMyX-Camera/
+- Sample wall: https://shebinjoseph-myntra.github.io/DesignMyX-Camera/?view=wall
+
+This public Pages edition supports camera capture and local photo download, plus both wall layouts using labelled vector sample cards. It does not upload photos, connect to the laptop, access Drive, provide moderation or share real submissions across devices. Existing attendee photos and access codes are not included. The Node backend remains available separately when explicitly started locally.
+
+Pushes to `main` automatically rebuild and publish this frontend through the **Deploy GitHub Pages** workflow. `npm run build:pages` builds this edition to ignored `pages-dist/`; `npm run build` still builds the separate Node-backed edition to `dist/`. Query-based wall URLs work without a server route or GitHub Pages SPA redirect.
+
 ## Run locally
 
 Use **Node 24 LTS**. From this repository's root:

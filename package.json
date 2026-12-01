@@ -11,7 +11,8 @@
     "check:repo": "node scripts/check-repo.mjs",
     "check": "npm run check:repo && npm test && npm run build",
     "setup:git": "git config core.hooksPath .githooks",
-    "start:laptop": "node scripts/start-laptop.mjs"
+    "start:laptop": "node scripts/start-laptop.mjs",
+    "build:pages": "vite build --mode pages --outDir pages-dist && node scripts/check-pages.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.14",

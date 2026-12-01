@@ -8,7 +8,7 @@ const staged=process.argv.includes('--staged');
 const files=execFileSync('git',['ls-files','--cached','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
 if(!files.length){console.log('Repository guard: no tracked files yet.');process.exit(0);}
 const failures=[];
-const forbidden=/(^|\/)(node_modules|dist|data|uploads|photos|backups|\.local)(\/|$)|(^|\/)server\/(shared|outbox)(\/|$)|(^|\/)\.moderator-key$|\.(?:pem|key|p12|pfx|sqlite3?|db|zip|log)$/i;
+const forbidden=/(^|\/)(node_modules|dist|pages-dist|data|uploads|photos|backups|\.local)(\/|$)|(^|\/)server\/(shared|outbox)(\/|$)|(^|\/)\.moderator-key$|\.(?:pem|key|p12|pfx|sqlite3?|db|zip|log)$/i;
 const patterns=[
   ['private key',/-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/],
   ['GitHub token',/\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{50,})\b/],

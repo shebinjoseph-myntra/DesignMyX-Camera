@@ -12,6 +12,6 @@ export function createIdleScreen(ar = 16 / 10) {
     const r = cropRect(image.naturalWidth, image.naturalHeight, ar);
     ctx.drawImage(image, r.sx, r.sy, r.sw, r.sh, 0, 0, canvas.width, canvas.height);
   };
-  image.src = "/booth-screen-ribbons.png";
+  image.src = import.meta.env.BASE_URL + "booth-screen-ribbons.png";
   return canvas;
 }

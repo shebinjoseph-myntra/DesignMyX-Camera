@@ -4,7 +4,7 @@
   font-weight: 700;
   font-stretch: expanded;
   font-display: swap;
-  src: url(/fonts/identity-0.ttf) format('truetype');
+  src: url(./identity-0.ttf) format('truetype');
 }
 @font-face {
   font-family: 'Archivo';
@@ -12,7 +12,7 @@
   font-weight: 800;
   font-stretch: expanded;
   font-display: swap;
-  src: url(/fonts/identity-1.ttf) format('truetype');
+  src: url(./identity-1.ttf) format('truetype');
 }
 @font-face {
   font-family: 'Archivo';
@@ -20,19 +20,19 @@
   font-weight: 900;
   font-stretch: expanded;
   font-display: swap;
-  src: url(/fonts/identity-2.ttf) format('truetype');
+  src: url(./identity-2.ttf) format('truetype');
 }
 @font-face {
   font-family: 'JetBrains Mono';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/identity-3.ttf) format('truetype');
+  src: url(./identity-3.ttf) format('truetype');
 }
 @font-face {
   font-family: 'JetBrains Mono';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url(/fonts/identity-4.ttf) format('truetype');
+  src: url(./identity-4.ttf) format('truetype');
 }

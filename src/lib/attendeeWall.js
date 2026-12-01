@@ -1,4 +1,7 @@
+import {STATIC_PREVIEW} from './deployment.js';
+import {sampleWall} from './sampleWall.js';
 export async function request(url, options) {
+  if(STATIC_PREVIEW)throw new Error("Submissions and moderation are not connected in this frontend preview.");
   const response = await fetch(url, { cache: "no-store", ...options });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || "The wall is unavailable. Please try again.");
@@ -15,7 +18,7 @@ export async function addToAttendeeWall({ id, blob, name }) {
   const thumbnail = await wallThumbnail(blob);
   return request("/api/attendees", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, name, image: await readPhoto(blob), thumbnail, token }) });
 }
-export const getPublicWall = options => request("/api/attendees", options);
+export const getPublicWall = options => STATIC_PREVIEW ? Promise.resolve({photos:sampleWall()}) : request("/api/attendees", options);
 export const listAttendeePhotos = async () => (await getPublicWall()).photos;
 export const countAttendeePhotos = async () => (await listAttendeePhotos()).length;
 export const removeFromAttendeeWall = ({ id, token }) => request(`/api/attendees/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });

@@ -3,10 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // LIBRARY = every sticker you've uploaded (shown in the tray). PLACED = copies stuck on the polaroid.
 // Placed positions are the sticker CENTRE as a % of the polaroid card; w is its width as a % of the card width.
 export const DEFAULT_LIBRARY = [
-  { id:"stuck",     name:"Stuck",       src:"/sticker-stuck.png",     ar:740/756 },
-  { id:"nomore",    name:"No more",     src:"/sticker-nomore.png",    ar:538/543 },
-  { id:"ux",        name:"UX paisaan",  src:"/sticker-ux.png",        ar:565/524 },
-  { id:"designmyx", name:"DesignMYX26", src:"/sticker-designmyx.png", ar:916/493 },
+  { id:"stuck",     name:"Stuck",       src:import.meta.env.BASE_URL+"sticker-stuck.png",     ar:740/756 },
+  { id:"nomore",    name:"No more",     src:import.meta.env.BASE_URL+"sticker-nomore.png",    ar:538/543 },
+  { id:"ux",        name:"UX paisaan",  src:import.meta.env.BASE_URL+"sticker-ux.png",        ar:565/524 },
+  { id:"designmyx", name:"DesignMYX26", src:import.meta.env.BASE_URL+"sticker-designmyx.png", ar:916/493 },
 ];
 const DEFAULT_PLACED = [
   { id:"p1", lib:"stuck",     x:92,  y:10, w:19, rot:12 },

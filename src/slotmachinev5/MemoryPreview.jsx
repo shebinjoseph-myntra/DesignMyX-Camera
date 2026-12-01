@@ -1,3 +1,4 @@
+import {assetUrl,viewUrl,STATIC_PREVIEW} from "../lib/deployment.js";
 import { useEffect, useRef, useState } from "react";
 import BrandRibbons from "../BrandRibbons.jsx";
 
@@ -39,19 +40,20 @@ export default function MemoryPreview({ photo, onShown, onDone, onAddToWall, onR
   return <section ref={root} className="mobile-result" role="dialog" aria-modal="true" aria-labelledby="result-title">
     <div className="result-backdrop"><BrandRibbons /></div>
     <div className="result-scroll">
-      <header className="result-heading"><img src="/brand/designmyx-26.svg" alt="designMYX 26"/><p>A MOMENT. ALL YOURS.</p><h1 id="result-title" ref={title} tabIndex={-1}>Your moment is ready<span>.</span></h1></header>
+      <header className="result-heading"><img src={assetUrl("/brand/designmyx-26.svg")} alt="designMYX 26"/><p>A MOMENT. ALL YOURS.</p><h1 id="result-title" ref={title} tabIndex={-1}>Your moment is ready<span>.</span></h1></header>
       <figure className="result-photo"><img className="result-polaroid" src={photo.url} alt="Your conference Polaroid" onLoad={onShown}/></figure>
       <a className="result-download" href={photo.url} download={filename}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download photo<span>JPG</span></a>
-      <form data-state={state} className="result-wall-form" onSubmit={submit}>
+      {!STATIC_PREVIEW && <form data-state={state} className="result-wall-form" onSubmit={submit}>
         <div className="result-form-heading"><span>JOIN THE IDENTITY WALL</span><span>↗</span></div>
         <label htmlFor="attendee-name">Your name</label>
         <input id="attendee-name" name="name" autoComplete="name" placeholder="How should we call you?" maxLength={60} required={!entry.current} disabled={state === "saving" || state === "added"} value={name} onChange={e => setName(e.target.value)}/>
         <p id="wall-consent">Your photo will appear on the event screen after approval.</p>
         <button className="wall-submit" aria-describedby="wall-consent" disabled={state === "saving" || state === "added" || !name.trim()}>{state === "saving" ? "Sending your moment…" : state === "added" ? "Awaiting approval ✓" : <>Submit to attendee wall <span>↗</span></>}</button>
-      </form>
+      </form>}
+      {STATIC_PREVIEW && <div className="result-preview-note"><strong>Your photo stays on your device.</strong><p>This preview supports capture and download. Sharing to the attendee wall isn’t connected yet.</p><a href={viewUrl("wall")}>View sample wall</a></div>}
       <p className={`result-message ${state === "added" ? "is-success" : ""}`} role="status">{message}</p>
       {state === "added" && <button className="result-remove" type="button" onClick={submit}>Withdraw my submission</button>}
     </div>
-    <footer className="result-bottom"><button className="result-done" type="button" onClick={onDone} disabled={state === "saving"}>Done <span>✓</span></button><p>{state === "added" ? "Your photo is submitted. You can finish here." : "Just here for the photo? You can finish without sharing."}</p></footer>
+    <footer className="result-bottom"><button className="result-done" type="button" onClick={onDone} disabled={state === "saving"}>Done <span>✓</span></button><p>{state === "added" ? "Your photo is submitted. You can finish here." : STATIC_PREVIEW ? "Your photo is not uploaded anywhere." : "Just here for the photo? You can finish without sharing."}</p></footer>
   </section>;
 }
