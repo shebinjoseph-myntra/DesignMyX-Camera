@@ -1,6 +1,6 @@
 import {inferenceFrame} from "./inferenceFrame.js";
 /** One frame in flight; newer camera frames are never queued behind old inference. */
-export function createWorkerSegmenter({wasm,models}){
+export function createWorkerSegmenter({wasm,models,inferenceEdge=512}){
  return new Promise((resolve,reject)=>{
   const worker=new Worker(`${import.meta.env?.BASE_URL||"/"}person-segmenter.worker.js`);
   let pending=null,closed=false,ready=false,aspect=null,warned=false;
@@ -21,8 +21,8 @@ export function createWorkerSegmenter({wasm,models}){
      segmentForVideo(video,time,callback){
       if(closed||pending)return;
       pending=callback;
-      const {sx,sy,sw,sh,width,height,region}=inferenceFrame(video.videoWidth,video.videoHeight,aspect||video.videoWidth/video.videoHeight);
-      createImageBitmap(video,sx,sy,sw,sh,{resizeWidth:width,resizeHeight:height,resizeQuality:'high'}).then(frame=>{
+      const {sx,sy,sw,sh,width,height,region}=inferenceFrame(video.videoWidth,video.videoHeight,aspect||video.videoWidth/video.videoHeight,inferenceEdge);
+      createImageBitmap(video,sx,sy,sw,sh,{resizeWidth:width,resizeHeight:height,resizeQuality:'low'}).then(frame=>{
        if(closed){frame.close();return;}
        worker.postMessage({type:'frame',frame,time,region},[frame]);
       }).catch(error=>{fail(error);});

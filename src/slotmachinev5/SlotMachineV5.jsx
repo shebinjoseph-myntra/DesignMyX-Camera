@@ -1,3 +1,4 @@
+import {devicePerformance} from "../engine/livePerformance.js";
 import {validTimer,validPlacement} from "../slotmachine/shared/scenePreferences.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -47,6 +48,7 @@ function readSettings() {
 
 export default function SlotMachineV5() {
   const [s, setS] = useState(readSettings);
+  const performanceProfile = useMemo(devicePerformance, []);
   const set = useCallback(patch => setS(old => {
     const next = { ...old, ...patch }; try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
     return next;
@@ -228,7 +230,7 @@ export default function SlotMachineV5() {
       <header className="v5-heading" hidden={!!done || paperReleased}><p>{s.title}</p><h1>{returning ? "Ready for another." : flow.flow.state === "developing" ? "Your photo is printing." : flow.flow.state === "countdown" ? String(sceneCount).padStart(2,"0") : "Take a moment."}</h1><span>{flow.busy ? "Hold that pose. We’re making a memory." : "A little moment. A print to keep."}</span></header>
       <canvas ref={canvas} className="spb-canvas sm3-canvas" aria-label="Slot Machine V5: tall portrait camera with a neon display and compact delay selector with podium or floating placement" />
       {error && <div className="sm3-error" role="alert">{error}</div>}
-      <div ref={stage} className="spb-hidden-stage" style={{ width: 720, height: 960 }} aria-hidden="true"><ARStage ui={ui} onReady={onReady} /></div>
+      <div ref={stage} className="spb-hidden-stage" style={{ width: performanceProfile.previewWidth, height: performanceProfile.previewHeight }} aria-hidden="true"><ARStage ui={ui} onReady={onReady} /></div>
 
       <footer className="sm3-dock" hidden={!!done}>
         <div className="sm3-status"><span className={"sm3-dot" + (cam.running ? " is-live" : "")} /><div><b>{returning ? "Returning to position…" : flow.busy ? "Making a memory…" : cam.starting ? "Starting your camera…" : cameraReady ? "You’re in the picture" : cam.running ? "Waiting for your camera…" : "Ready when you are"}</b><span>{returning ? "Ready for another in a moment" : flow.busy ? "Feeding your print through the rollers" : cam.starting || (cam.running && !cameraReady) ? "Please wait for the live preview" : cameraReady ? `${s.seconds}-second delay · tap the yellow shutter` : status === "Camera off" ? "Press the yellow shutter to start the camera" : status}</span></div></div>

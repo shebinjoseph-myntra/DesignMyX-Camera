@@ -1,7 +1,7 @@
+import {devicePerformance,screenStamp,screenChanged} from "../engine/livePerformance.js";
 import {screenBezel} from "../slotmachine/shared/screenBezel.js";
 import {floatingPose,validPlacement,floatingFraming} from "../slotmachine/shared/scenePreferences.js";
 import * as THREE from "three";
-import {CAMERA_FRAME} from "./polaroidLayout.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { cropRect } from "../slotbooth/logic.js";
@@ -142,12 +142,13 @@ function createProductStudio() {
 
 // ---- main ----------------------------------------------------------------------------------
 export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio = "white", onPress, onRest, onCountdown, onPaperRelease, onDelayChange, reduced = false } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+  const performanceProfile = devicePerformance();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !performanceProfile.mobile, alpha: false, powerPreference: "high-performance" });
   renderer.setClearColor(0xffffff, 1);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
-  let PR = Math.min(1.5, window.devicePixelRatio || 1); renderer.setPixelRatio(PR); // adaptive: drops further if the machine can't hold ~50fps
+  renderer.shadowMap.enabled = performanceProfile.shadows; renderer.shadowMap.type = THREE.VSMShadowMap;
+  let PR = Math.min(performanceProfile.pixelRatio, window.devicePixelRatio || 1); renderer.setPixelRatio(PR); // adaptive: drops further if the machine can't hold ~50fps
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -477,8 +478,12 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
   }
 
   // ---- screen drawing ----
-  function sizeScreen() { const {width:w,height:h}=CAMERA_FRAME; if (screenCanvas.width !== w || screenCanvas.height !== h) { screenCanvas.width = w; screenCanvas.height = h; } }
+  function sizeScreen() { const {screenWidth:w,screenHeight:h}=performanceProfile; if (screenCanvas.width !== w || screenCanvas.height !== h) { screenCanvas.width = w; screenCanvas.height = h; } }
+  let lastScreenStamp=null,screenHadFlash=false;
   function drawScreen(now) {
+    const stamp=screenStamp(S.source,S.frozen),flashing=S.flashAt>=0;
+    if(!screenChanged(lastScreenStamp,stamp)&&!flashing&&!screenHadFlash)return;
+    lastScreenStamp=stamp;screenHadFlash=flashing;
     const W = screenCanvas.width, H = screenCanvas.height;
     sctx.fillStyle = "#050507"; sctx.fillRect(0, 0, W, H);
     const src = S.source; if (src && src.width > 8) { sctx.save(); try { const r=cropRect(src.width,src.height,ar); sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";sctx.drawImage(src,r.sx,r.sy,r.sw,r.sh,0,0,W,H); } catch {} finally { sctx.restore(); } }
@@ -505,7 +510,9 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
   let raf = 0, last = 0, fc = 0, slow = 0, countdownMark = null;
   function frame() {
     raf = requestAnimationFrame(frame);
-    const now = clock.getElapsedTime(), dt = Math.min(0.05, now - last); last = now;
+    const now = clock.getElapsedTime();
+    if(document.hidden || (performanceProfile.mobile && now-last<1/performanceProfile.fps-.002))return;
+    const dt = Math.min(0.05, now - last); last = now;
     const count=S.cd?Math.max(1,Math.ceil(S.cd.sec-(now-S.cd.t0))):null;
     if(count!==countdownMark){countdownMark=count;onCountdown?.(count);}
     slow = slow * 0.97 + (dt > 0.026 ? 1 : 0) * 0.03; if (slow > 0.6 && PR > 1) { PR = Math.max(1, PR - 0.25); renderer.setPixelRatio(PR); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); slow = 0; }
@@ -560,7 +567,7 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
       if((fc&1)===0){neon.draw(now,readout);neonTexture.needsUpdate=true;}
 
     }
-    fc++; drawScreen(now); // camera is 30fps: no need to re-upload the texture at 60
+    fc++; drawScreen(now); // Upload only when the camera compositor produced a new frame.
     updateCard(now);
     renderer.render(scene, camera);
   }

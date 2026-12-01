@@ -1,3 +1,4 @@
+import {devicePerformance} from "./livePerformance.js";
 import {createWorkerSegmenter} from "./segmenterWorker.js";
 import {refinePersonMask,maskIsFresh} from "./personMask.js";
 // Camera + face tags + 3D ribbon + compositing engine.
@@ -16,6 +17,7 @@ export const GRADS=[
 ];
 
 export function createBooth(els, ui){
+  const performanceProfile=devicePerformance();
   const MP_VER="0.10.14";
   const WASM="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@"+MP_VER+"/wasm";
   // Candidate URLs, tried in order. Put files in ./models/ to self-host (first choice, works offline).
@@ -297,7 +299,7 @@ export function createBooth(els, ui){
     if(R3D) return R3D;
     ensureTmp();
     try{
-      const renderer=new THREE.WebGLRenderer({canvas:ribbonCanvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
+      const renderer=new THREE.WebGLRenderer({canvas:ribbonCanvas,alpha:true,antialias:!performanceProfile.mobile,preserveDrawingBuffer:false});
       renderer.setClearColor(0x000000,0);
       const rscene=new THREE.Scene();
       const camera=new THREE.PerspectiveCamera(lensFov(45),16/9,0.1,400);
@@ -446,7 +448,7 @@ export function createBooth(els, ui){
     c.restore();
   }
   function drawPersonOnTop(ctx,W,H){
-    if(!segEnabled || !haveMask || activeFrame==="none") return;
+    if(!segEnabled || !maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency) || activeFrame==="none") return;
     if(personC.width!==W||personC.height!==H){ personC.width=W; personC.height=H; }
     if(fgC.width!==W||fgC.height!==H){ fgC.width=W; fgC.height=H; }
     // 1) foreground mask at output size: model mask (slightly blurred for clean edges) + hands + faces
@@ -486,16 +488,16 @@ export function createBooth(els, ui){
       const vision=await FilesetResolver.forVisionTasks(WASM);
       // face detector — try each candidate URL
       detector=null; let faceErr="";
-      for(const url of FACE_MODELS){
+      for(const url of performanceProfile.mobile && ui.isAudience?.()?[]:FACE_MODELS){
         try{ detector=await FaceDetector.createFromOptions(vision,{
           baseOptions:{modelAssetPath:url,delegate:"GPU"}, runningMode:"VIDEO", minDetectionConfidence:0.5 }); break;
         }catch(e){ faceErr=(e&&e.message||e)+""; }
       }
-      if(!detector) setStatus("err","Face model failed to load");
+      if(!detector && !performanceProfile.mobile) setStatus("err","Face model failed to load");
       // segmenter — try each URL × GPU/CPU
       setSeg("Loading segmentation model…"); segmenter=null; let segErr="";
-      try{segmenter=await createWorkerSegmenter({wasm:WASM,models:SEG_MODELS});segKind=segmenter.kind;if(destroyed){segmenter.close();return;}}catch(error){segErr=String(error);}
-      outer: for(const url of segmenter?[]:SEG_MODELS){
+      try{segmenter=await createWorkerSegmenter({wasm:WASM,models:performanceProfile.mobile?SEG_MODELS.filter(url=>!url.includes("multiclass")):SEG_MODELS,inferenceEdge:performanceProfile.inferenceEdge});segKind=segmenter.kind;if(destroyed){segmenter.close();return;}}catch(error){segErr=String(error);}
+      outer: for(const url of segmenter||performanceProfile.mobile?[]:SEG_MODELS){
         for(const delegate of ["GPU","CPU"]){
           try{ segmenter=await ImageSegmenter.createFromOptions(vision,{
             baseOptions:{modelAssetPath:url,delegate}, runningMode:"VIDEO",
@@ -505,7 +507,7 @@ export function createBooth(els, ui){
       }
       // hands: landmarks let us keep every finger in front of the ribbon (the segmenter alone often drops them)
       handLandmarker=null;
-      outerH: for(const url of segmenter?.worker?[]:HAND_MODELS){
+      outerH: for(const url of segmenter?.worker||performanceProfile.mobile?[]:HAND_MODELS){
         for(const delegate of ["GPU","CPU"]){
           try{ handLandmarker=await HandLandmarker.createFromOptions(vision,{ baseOptions:{modelAssetPath:url,delegate}, runningMode:"VIDEO", numHands:4 }); break outerH; }
           catch(e){}
@@ -567,7 +569,7 @@ export function createBooth(els, ui){
     starting=true; emitState(); setFoot("","");
     if(!window.isSecureContext){ return fail("Insecure origin — camera needs http://localhost or https://."); }
     if(!navigator.mediaDevices?.getUserMedia){ return fail("No camera API in this context."); }
-    try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1920},height:{ideal:1080}},audio:false}); }
+    try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:performanceProfile.mobile?1280:1920},height:{ideal:performanceProfile.mobile?720:1080},frameRate:{ideal:30,max:30}},audio:false}); }
     catch(err){ const n=err?.name||"Error"; const m={NotAllowedError:"Permission blocked — allow the camera in the address bar and reload.",NotReadableError:"Camera busy in another app.",NotFoundError:"No camera found."}[n]; return fail(n+(m?" — "+m:"")); }
     if(destroyed){ stream.getTracks().forEach(t=>t.stop()); stream=null; return; }
     video.srcObject=stream; try{ await video.play(); }catch(e){}
@@ -675,6 +677,7 @@ export function createBooth(els, ui){
     if(ts-qaStart>6000){qaTimes.sort((a,b)=>a-b);console.info(`BOOTH PERFORMANCE worker=${!!segmenter?.worker} delegate=${segmenter?.delegate||"main"} fps=${(qaFrames*1000/(ts-qaStart)).toFixed(1)} p95=${qaTimes[Math.floor(qaTimes.length*.95)]?.toFixed(1)}ms mask=${haveMask} maskLatency=${maskLatency.toFixed(0)}ms`);qaStart=ts;qaFrames=0;qaTimes=[];qaLogged=true;}
     }
     syncSize();
+    if(document.hidden || video.readyState<2 || video.currentTime===lastVideoTime){ rafId=requestAnimationFrame(loop); return; }
     if(video.currentTime!==lastVideoTime && video.readyState>=2){
       lastVideoTime=video.currentTime;
       if(ts-lastFaceAt>=200){lastFaceAt=ts; updateTracks(faceDetect(ts)); renderPeople(); }
@@ -684,7 +687,8 @@ export function createBooth(els, ui){
     renderRibbons();
     if(!scene.width) sizeScene();
     composite(sctx, scene.width, scene.height, false);
-    renderOverlay();
+    scene.boothFrame=(scene.boothFrame||0)+1;
+    if(!ui.isAudience?.())renderOverlay();
     if(editingId!=null) positionEditor();
     rafId=requestAnimationFrame(loop);
   }
