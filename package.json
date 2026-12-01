@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 5175",
     "build": "vite build",
     "start": "node server/index.mjs",
-    "test": "node --test server/test/*.test.mjs scripts/test-repo-guard.mjs scripts/test-live-performance.mjs scripts/test-camera-startup.mjs",
+    "test": "node --test server/test/*.test.mjs scripts/test-repo-guard.mjs scripts/test-live-performance.mjs scripts/test-camera-startup.mjs scripts/test-photo-quality.mjs",
     "check:repo": "node scripts/check-repo.mjs",
     "check": "npm run check:repo && npm test && npm run build",
     "setup:git": "git config core.hooksPath .githooks",

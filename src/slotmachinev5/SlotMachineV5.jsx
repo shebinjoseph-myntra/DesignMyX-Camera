@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ARStage from "../slotbooth/ARStage.jsx";
 import { composePolaroid } from "./polaroid.js";
-import { CAMERA_FRAME, CAMERA_ASPECT } from "./polaroidLayout.js";
+import { CAMERA_ASPECT } from "./polaroidLayout.js";
 import MemoryPreview from "./MemoryPreview.jsx";
 import AttendeeWall from "../slotmachine/AttendeeWall.jsx";
 import { addToAttendeeWall, removeFromAttendeeWall, countAttendeePhotos } from "../lib/attendeeWall.js";
@@ -91,11 +91,11 @@ export default function SlotMachineV5() {
     }, isAudience: () => true, getEvent: () => live.current.title,
     flashEnabled: () => live.current.flash,
     showCornerLogo: () => false,
-    captureDimensions: () => CAMERA_FRAME,
+    captureDimensions: () => ({aspect: CAMERA_ASPECT,maxLongEdge:2592}),
     countFrom: () => { const seconds=live.current.seconds;machine.current?.startCountdown(seconds);return seconds; }, maxDpr: () => 1, fpsCap: () => 30, detectEvery: () => 2,
     captured: ({ url }) => {
       clearTimeout(timer.current);
-      if (canCaptureVideo(stage.current?.querySelector("video"), cameraState.current)) pending.current?.resolve(url);
+      if (cameraState.current.running && !cameraState.current.starting) pending.current?.resolve(url);
       else pending.current?.reject(new Error("Turn on the camera before taking a photo."));
       pending.current = null;
     },
@@ -173,7 +173,7 @@ export default function SlotMachineV5() {
     const tracks = video?.srcObject?.getVideoTracks?.() || [];
     const sync = () => {
       const ready = canCaptureVideo(video, cameraState.current); setCameraReady(ready);
-      if (!ready && pending.current) {
+      if (!ready && !cameraState.current.busy && pending.current) {
         clearTimeout(timer.current); pending.current.reject(new Error("Camera interrupted before capture.")); pending.current = null; cancelCapture.current();
       }
     };

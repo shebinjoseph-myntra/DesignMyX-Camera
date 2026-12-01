@@ -1,3 +1,4 @@
+import {capturePhotoSource,sourceSize,cameraConstraints} from "./photoSource.js";
 import {devicePerformance} from "./livePerformance.js";
 import {createWorkerSegmenter} from "./segmenterWorker.js";
 import {refinePersonMask,maskIsFresh} from "./personMask.js";
@@ -50,7 +51,7 @@ export function createBooth(els, ui){
   const todayStr=new Date().toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"}).toUpperCase();
   let starting=false, destroyed=false, visionStartTimer=null, visionStartFrame=null, startupEpoch=0;
 
-  let stream=null, running=false, busy=false, rafId=null, captureEpoch=0;
+  let stream=null, running=false, busy=false, stillProcessing=false, rafId=null, captureEpoch=0;
   let handLandmarker=null, lastHands=[], segKind="selfie";
   // ribbons live in two layers: BACK (behind the person) and FRONT (flowing across the body, never across faces).
   // Which ribbons go in front depends on how much of the body is in frame (see updateBodyMode).
@@ -401,8 +402,8 @@ export function createBooth(els, ui){
     scene.height=Math.round(stage.clientHeight*dpr);
   }
   // object-fit:cover rect for the video inside a W×H canvas (no stretching)
-  function coverRect(W,H){ const vw=video.videoWidth||W, vh=video.videoHeight||H, k=Math.max(W/vw,H/vh), dw=vw*k, dh=vh*k; return {dx:(W-dw)/2,dy:(H-dh)/2,dw,dh}; }
-  function drawVideoMirrored(ctx,W,H){ const r=coverRect(W,H); ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(video,r.dx,r.dy,r.dw,r.dh); ctx.restore(); }
+  function coverRect(W,H,source=video){ const size=sourceSize(source),vw=size.width||W, vh=size.height||H, k=Math.max(W/vw,H/vh), dw=vw*k, dh=vh*k; return {dx:(W-dw)/2,dy:(H-dh)/2,dw,dh}; }
+  function drawVideoMirrored(ctx,W,H,source=video){ const r=coverRect(W,H,source); ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(source,r.dx,r.dy,r.dw,r.dh); ctx.restore(); }
   function drawFrameDecor(ctx,W,H,hi){
     if(activeFrame==="none") return;
     if(isRibbonFrame()){
@@ -447,7 +448,7 @@ export function createBooth(els, ui){
       c.beginPath(); c.ellipse(cx,cy,t.w*W*0.5,t.h*H*0.56,0,0,TAU); c.fill(); }
     c.restore();
   }
-  function drawPersonOnTop(ctx,W,H){
+  function drawPersonOnTop(ctx,W,H,source=video){
     if(!segEnabled || !maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency) || activeFrame==="none") return;
     if(personC.width!==W||personC.height!==H){ personC.width=W; personC.height=H; }
     if(fgC.width!==W||fgC.height!==H){ fgC.width=W; fgC.height=H; }
@@ -455,19 +456,19 @@ export function createBooth(els, ui){
     fgx.clearRect(0,0,W,H);
     fgx.save(); fgx.translate(W,0); fgx.scale(-1,1); fgx.imageSmoothingEnabled=true; fgx.imageSmoothingQuality="high";
     // The worker supplies a soft, closed matte; do not blur the person or the camera image.
-    { const r=coverRect(W,H); const roi=maskRegion||{x:0,y:0,width:1,height:1};fgx.drawImage(maskCanvas,r.dx+roi.x*r.dw,r.dy+roi.y*r.dh,r.dw*roi.width,r.dh*roi.height); fgx.restore();
+    { const r=coverRect(W,H,source); const roi=maskRegion||{x:0,y:0,width:1,height:1};fgx.drawImage(maskCanvas,r.dx+roi.x*r.dw,r.dy+roi.y*r.dh,r.dw*roi.width,r.dh*roi.height); fgx.restore();
     fgx.save(); fgx.translate(r.dx,r.dy); paintHands(fgx,r.dw,r.dh); paintFaces(fgx,r.dw,r.dh); fgx.restore(); }
     // 2) person = mirrored video, cut by that mask
     pctx2.clearRect(0,0,W,H);
-    pctx2.save(); pctx2.translate(W,0); pctx2.scale(-1,1); pctx2.drawImage(video,coverRect(W,H).dx,coverRect(W,H).dy,coverRect(W,H).dw,coverRect(W,H).dh); pctx2.restore();
+    pctx2.save(); pctx2.translate(W,0); pctx2.scale(-1,1); pctx2.drawImage(source,coverRect(W,H,source).dx,coverRect(W,H,source).dy,coverRect(W,H,source).dw,coverRect(W,H,source).dh); pctx2.restore();
     pctx2.save(); pctx2.globalCompositeOperation="destination-in"; pctx2.drawImage(fgC,0,0,W,H); pctx2.restore();
     ctx.drawImage(personC,0,0,W,H);
   }
-  function composite(ctx,W,H,hi){
+  function composite(ctx,W,H,hi,source=video){
     ctx.clearRect(0,0,W,H);
-    drawVideoMirrored(ctx,W,H);
+    drawVideoMirrored(ctx,W,H,source);
     drawFrameDecor(ctx,W,H,hi);
-    drawPersonOnTop(ctx,W,H);
+    drawPersonOnTop(ctx,W,H,source);
     if(isRibbonFrame()) drawFrontRibbons(ctx,W,H);
     if(isRibbonFrame() && ui.showCornerLogo?.() !== false) drawDmyxLogo(ctx,W,H);
   }
@@ -531,38 +532,43 @@ export function createBooth(els, ui){
     if(segInflight) return; segInflight=true;
     try{
       segmenter.setFrameAspect?.(scene.width/scene.height);
-      segmenter.segmentForVideo(video, ts, (res)=>{
+      const accepted=segmenter.segmentForVideo(video, ts, (res)=>{
         segInflight=false;
-        try{
-          let w,h,alpha;
-          if(res.personAlpha){w=res.width;h=res.height;alpha=res.personAlpha;}
-          else if(res.confidenceMasks && res.confidenceMasks[0]){
-            const m=res.confidenceMasks[0]; w=m.width; h=m.height;
-            const arr=m.getAsFloat32Array(); alpha=new Uint8ClampedArray(w*h);
-            if(segKind==="multi"){
-              // class 0 = background; person = 1 - background. Slightly inclusive ramp so hair/glasses/edges stay in front.
-              for(let i=0;i<arr.length;i++){ alpha[i]=smooth(0.15,0.5,1-arr[i])*255; }
-            } else {
-              for(let i=0;i<arr.length;i++){ alpha[i]=smooth(0.2,0.55,arr[i])*255; }
-            }
-            try{m.close&&m.close();}catch(_){}
-            try{ res.confidenceMasks.forEach((mm,k)=>{ if(k>0) mm.close&&mm.close(); }); }catch(_){}
-          } else if(res.categoryMask){
-            const m=res.categoryMask; w=m.width; h=m.height;
-            const arr=m.getAsUint8Array(); alpha=new Uint8ClampedArray(w*h);
-            for(let i=0;i<arr.length;i++){ alpha[i]= arr[i]>0 ? 255 : 0; }
-            try{m.close&&m.close();}catch(_){}
-          } else { haveMask=false; return; }
-          if(maskCanvas.width!==w||maskCanvas.height!==h){ maskCanvas.width=w; maskCanvas.height=h; }
-          if(!res.personAlpha){const refined=refinePersonMask(alpha,w,h,maskHistory);alpha=refined.alpha;maskHistory=refined.history;}
-          maskRegion=res.region||null;
-          const id=mctx.createImageData(w,h), d=id.data;
-          for(let i=0;i<alpha.length;i++){ const j=i*4; d[j]=255; d[j+1]=255; d[j+2]=255; d[j+3]=alpha[i]; }
-          mctx.putImageData(id,0,0); haveMask=true;maskUpdatedAt=performance.now();maskLatency=res.capturedAt==null?0:Math.max(0,maskUpdatedAt-res.capturedAt); updateBodyMode(alpha,w,h);
-          if(!segReported){ segReported=true; setSeg("Segmentation active ("+(segKind==="multi"?"hair · skin · clothes":"basic")+(handLandmarker?" + hands":"")+") — ribbons flow behind you"); }
-        }catch(e){ haveMask=false; setSeg("Segmentation error: "+(e&&e.message||e)); }
+        receiveMask(res);
       });
+      if(accepted===false)segInflight=false;
     }catch(e){ segInflight=false; haveMask=false; setSeg("Segmentation call failed: "+(e&&e.message||e)); }
+  }
+
+  function receiveMask(res){
+    try{
+      let w,h,alpha;
+      if(res.personAlpha){w=res.width;h=res.height;alpha=res.personAlpha;}
+      else if(res.confidenceMasks && res.confidenceMasks[0]){
+        const m=res.confidenceMasks[0]; w=m.width; h=m.height;
+        const arr=m.getAsFloat32Array(); alpha=new Uint8ClampedArray(w*h);
+        if(segKind==="multi"){
+          // class 0 = background; person = 1 - background. Slightly inclusive ramp so hair/glasses/edges stay in front.
+          for(let i=0;i<arr.length;i++){ alpha[i]=smooth(0.15,0.5,1-arr[i])*255; }
+        } else {
+          for(let i=0;i<arr.length;i++){ alpha[i]=smooth(0.2,0.55,arr[i])*255; }
+        }
+        try{m.close&&m.close();}catch(_){}
+        try{ res.confidenceMasks.forEach((mm,k)=>{ if(k>0) mm.close&&mm.close(); }); }catch(_){}
+      } else if(res.categoryMask){
+        const m=res.categoryMask; w=m.width; h=m.height;
+        const arr=m.getAsUint8Array(); alpha=new Uint8ClampedArray(w*h);
+        for(let i=0;i<arr.length;i++){ alpha[i]= arr[i]>0 ? 255 : 0; }
+        try{m.close&&m.close();}catch(_){}
+      } else { haveMask=false; return; }
+      if(maskCanvas.width!==w||maskCanvas.height!==h){ maskCanvas.width=w; maskCanvas.height=h; }
+      if(!res.personAlpha){const refined=refinePersonMask(alpha,w,h,maskHistory);alpha=refined.alpha;maskHistory=refined.history;}
+      maskRegion=res.region||null;
+      const id=mctx.createImageData(w,h), d=id.data;
+      for(let i=0;i<alpha.length;i++){ const j=i*4; d[j]=255; d[j+1]=255; d[j+2]=255; d[j+3]=alpha[i]; }
+      mctx.putImageData(id,0,0); haveMask=true;maskUpdatedAt=performance.now();maskLatency=res.capturedAt==null?0:Math.max(0,maskUpdatedAt-res.capturedAt); updateBodyMode(alpha,w,h);
+      if(!segReported){ segReported=true; setSeg("Segmentation active ("+(segKind==="multi"?"hair · skin · clothes":"basic")+(handLandmarker?" + hands":"")+") — ribbons flow behind you"); }
+    }catch(e){ haveMask=false; setSeg("Segmentation error: "+(e&&e.message||e)); }
   }
 
   // ---------- camera ----------
@@ -573,7 +579,7 @@ export function createBooth(els, ui){
     if(!window.isSecureContext){ return fail("Insecure origin — camera needs http://localhost or https://."); }
     if(!navigator.mediaDevices?.getUserMedia){ return fail("No camera API in this context."); }
     let openedStream;
-    try{ openedStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:performanceProfile.mobile?1280:1920},height:{ideal:performanceProfile.mobile?720:1080},frameRate:{ideal:30,max:30}},audio:false}); }
+    try{ openedStream=await navigator.mediaDevices.getUserMedia({video:cameraConstraints(performanceProfile.mobile && window.innerHeight>window.innerWidth),audio:false}); }
     catch(err){ if(destroyed||startEpoch!==startupEpoch)return; const n=err?.name||"Error"; const m={NotAllowedError:"Permission blocked — allow the camera in the address bar and reload.",NotReadableError:"Camera busy in another app.",NotFoundError:"No camera found."}[n]; return fail(n+(m?" — "+m:"")); }
     if(destroyed||startEpoch!==startupEpoch){ openedStream.getTracks().forEach(t=>t.stop()); return; }
     stream=openedStream;
@@ -683,6 +689,7 @@ export function createBooth(els, ui){
   let qaStart=0,qaFrames=0,qaTimes=[],qaLast=0,qaLogged=false;
   function loop(){
     if(!running) return;
+    if(stillProcessing){rafId=requestAnimationFrame(loop);return;}
     const ts=performance.now();
     const cap=(ui.fpsCap&&ui.fpsCap())||0; // optional frame-rate cap (the 3D booth asks for 30)
     if(cap && ts-lastLoopT<1000/cap-3){ rafId=requestAnimationFrame(loop); return; }
@@ -770,10 +777,35 @@ export function createBooth(els, ui){
     countEl.dataset.on="0";
     if(ui.flashEnabled?.() !== false){ flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); }
 
-    const {width:W,height:H}=captureDimensions(video,ui.captureDimensions?.());
-    cap.width=W; cap.height=H;
-    // same compositing as live: camera → ribbon/frame → person on top → logo
-    composite(cctx,W,H,true);
+    let photoSource;
+    stillProcessing=true;
+    try{
+      const track=shotStream.getVideoTracks()[0];
+      // Preserve the shutter-time fallback while the still-photo API is working.
+      const fallback=document.createElement("canvas");
+      fallback.width=video.videoWidth;fallback.height=video.videoHeight;
+      fallback.getContext("2d").drawImage(video,0,0);
+      photoSource=await capturePhotoSource(track,fallback);
+      if(destroyed||epoch!==captureEpoch||!running)return abortCapture();
+      const source=photoSource.source;
+      const {width:W,height:H}=captureDimensions(source,ui.captureDimensions?.());
+      if(photoSource.still && segEnabled && segmenter?.segmentStill){
+        try{receiveMask(await segmenter.segmentStill(source,performance.now(),W/H));}
+        catch{haveMask=false;}
+      }else if(photoSource.still && segEnabled && segmenter){
+        try{segmenter.segmentForVideo(source,performance.now(),receiveMask);}
+        catch{haveMask=false;}
+      }else if(photoSource.still){haveMask=false;}
+      if(destroyed||epoch!==captureEpoch||!running)return abortCapture();
+      cap.width=W; cap.height=H;
+      // Use original still/video pixels; the small preview canvas is never exported.
+      if(isRibbonFrame() && (!segEnabled||haveMask))renderRibbons();
+      composite(cctx,W,H,true,source);
+    }catch(error){abortCapture();throw error;}
+    finally{
+      photoSource?.close();stillProcessing=false;haveMask=false;maskHistory=null;lastSegAt=-Infinity;
+    }
+    const W=cap.width,H=cap.height;
     // named cursor tags (on top of everything)
     const named=tracks.filter(t=>t.name);
     named.forEach(t=>{ const ax=(1-(t.x+t.w*0.14))*W, ay=(t.y)*H; drawTag(cctx,ax,ay,t.name,t.color,W); });

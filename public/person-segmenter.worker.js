@@ -20,6 +20,7 @@ self.onmessage=async({data})=>{
    throw lastError;
   }catch(error){self.postMessage({type:'error',message:String(error?.message||error)});}
  }else if(data.type==='frame'){
+  if(data.resetHistory)history=null;
   try{
    segmenter.segmentForVideo(data.frame,data.time,result=>{
     const mask=result.confidenceMasks[0];

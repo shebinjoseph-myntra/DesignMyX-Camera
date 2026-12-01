@@ -1,7 +1,7 @@
 import { cardSize, cropRect } from "./logic.js";
 
 const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
-const toBlob = (canvas, type = "image/jpeg", q = 0.92) => new Promise(res => canvas.toBlob(res, type, q));
+const toBlob = (canvas, type = "image/jpeg", q = 0.97) => new Promise(res => canvas.toBlob(res, type, q));
 export const loadImage = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 /** Center-crop an already-composited AR frame to the chosen shape (16:9 or 1:1), keeping native resolution. */

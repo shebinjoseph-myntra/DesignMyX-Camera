@@ -11,6 +11,12 @@ This public Pages edition supports camera capture and local photo download, plus
 
 Pushes to `main` automatically rebuild and publish this frontend through the **Deploy GitHub Pages** workflow. `npm run build:pages` builds this edition to ignored `pages-dist/`; `npm run build` still builds the separate Node-backed edition to `dist/`. Query-based wall URLs work without a server route or GitHub Pages SPA redirect.
 
+## Saved-photo quality
+
+The booth requests a detailed camera stream while keeping the live canvas and tracking copies smaller for responsiveness. At the shutter it uses `ImageCapture.takePhoto()` when supported, with a timeout and an original-video-frame fallback. Still photos receive their own segmentation mask so ribbons align with the saved image. No preview screenshot is used for export.
+
+The 3:4 photo window keeps available source detail without upscaling. The Polaroid can reach 2160 × 3240 pixels when the source supports it; lower-resolution cameras produce smaller files rather than enlarged pixels. JPEG export uses quality 0.97. Actual sensor resolution and still-capture support depend on the device/browser; this does not promise the same processing as the phone’s native camera app.
+
 ## Run locally
 
 Use **Node 24 LTS**. From this repository's root:
