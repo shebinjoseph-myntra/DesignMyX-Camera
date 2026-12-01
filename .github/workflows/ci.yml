@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           docker run --detach --name designmyx-ci --publish 127.0.0.1:8080:8080 designmyx-camera:ci
-          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:8080/api/health
+          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-all-errors --retry-max-time 45 --max-time 5 http://127.0.0.1:8080/api/health
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/api/moderator/attendees)" = '401'
           docker exec designmyx-ci test -w /data
       - name: Stop the test container
