@@ -15,7 +15,7 @@ Pushes to `main` automatically rebuild and publish this frontend through the **D
 
 - Choose **No delay**, 1, 2, 3, 4, 5 or 10 seconds in the top-right timer or the machine selector.
 - Use the top-right camera icon to switch front/back cameras. A missing rear camera restores the working front camera. Front preview/export are mirrored; rear preview/export are not.
-- Capture opens the caption editor directly. Type a thought or your name; the Polaroid preview and download use the same display font and words. Download creates a full-resolution PNG; Done returns to the camera.
+- Capture opens the caption editor directly. Type a thought or your name; the Polaroid preview and download use the same display font and words. The left-aligned caption sits above a small capture date/time (in the capturing device’s local time zone) and a tilted official DesignMYX logo sticker in the white footer. The capture time stays fixed while editing. Download creates a full-resolution PNG; Done returns to the camera.
 - The result screen has no attendee submission form or storage notice. AR is optional and defaults off in this moments version; enable it in operator settings if needed.
 
 Countdowns use an absolute deadline, so delayed callbacks do not add seconds. The native captured canvas goes straight into review: no PNG serialization, font wait or print animation is on the capture-to-review path. Encoding happens only on Download. Camera compositing and the 3D scene pause while the editor is open.
@@ -42,7 +42,7 @@ The browser is asked for its highest available camera-stream resolution with cam
 
 The entire camera frame is fitted inside the pod and uses the same mirror and aspect in the frozen result. If the device frame and pod have different proportions, unused space surrounds the live image. Capture reads the same camera stream and freezes the ribbon artwork and foreground mask already displayed. It does not take a separate `ImageCapture` exposure, rerun tracking or change the ribbon projection at the shutter.
 
-The photo is placed into its Polaroid border at exactly one source pixel per output pixel, with no recrop, rescale or photo filter. Borders adapt around the source dimensions. Download uses lossless PNG and changes only the caption area outside the photograph. Only the live display/tracking copies are smaller for responsiveness; their reduced resolution is never used for the photograph itself. This preserves the highest stream detail exposed by the browser; it does not promise the proprietary processing or still-sensor modes of a native camera app.
+The photo is placed into its Polaroid border at exactly one source pixel per output pixel, with no recrop, rescale or photo filter. Borders adapt around the source dimensions. Download uses lossless PNG and adds the caption, timestamp and event sticker outside the photograph. Only the live display/tracking copies are smaller for responsiveness; their reduced resolution is never used for the photograph itself. This preserves the highest stream detail exposed by the browser; it does not promise the proprietary processing or still-sensor modes of a native camera app.
 
 ## Run locally
 
@@ -113,4 +113,4 @@ The pre-commit guard is enabled by `npm run setup:git`; GitHub Actions also chec
 | Moderator UI | `src/Moderation.jsx`, `src/moderation.css` |
 | Shared API and persistence | `server/index.mjs` |
 
-The preserved caption date is 26 November 2026; set the final event date before deployment. Brand assets and font licenses are documented in [third-party notices](NOTICE.md).
+The moments card uses the actual capture date/time, rather than a preset event date. The separate legacy wall print template retains its configured event date. Brand assets and font licenses are documented in [third-party notices](NOTICE.md).

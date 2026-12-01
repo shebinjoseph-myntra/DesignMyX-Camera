@@ -4,6 +4,7 @@ import {waitForShutter} from '../src/engine/shutterClock.js';
 import {TIMER_OPTIONS,validTimer} from '../src/slotmachine/shared/scenePreferences.js';
 import {nextDelay,delayReadout} from '../src/slotmachinev5/delayState.js';
 import {normalizeMomentCaption,drawMomentCaption} from '../src/slotmachinev5/momentCaption.js';
+import {momentTimestamp} from '../src/slotmachinev5/momentBrand.js';
 import {renderMomentCard} from '../src/slotmachinev5/momentCard.js';
 import {polaroidLayout} from '../src/slotmachinev5/polaroidLayout.js';
 
@@ -29,12 +30,12 @@ test('countdown skips missed ticks instead of extending capture, and respects ca
 
 function context(){
  const images=[],words=[],transforms=[];
- const ctx={images,words,transforms,setTransform(...args){transforms.push(args);},drawImage(...args){images.push(args);},save(){},restore(){},fillRect(){},fillText(text){words.push(text);},measureText(text){const size=parseFloat(this.font?.split(' ')[1])||10;return {width:text.length*size*.5};}};
+ const ctx={images,words,transforms,setTransform(...args){transforms.push(args);},drawImage(...args){images.push(args);},save(){},restore(){},translate(){},rotate(){},beginPath(){},roundRect(){},fill(){},fillRect(){},fillText(text){words.push(text);},measureText(text){const size=parseFloat(this.font?.split(' ')[1])||10;return {width:text.length*size*.5};}};
  return ctx;
 }
-test('custom caption uses the same display font and introduces no event branding',()=>{
+test('custom caption uses the same display font, left alignment and only guest words',()=>{
  const ctx=context();drawMomentCaption(ctx,{width:1440,top:1500,bottom:400,caption:'Wow moment'});
- assert.deepEqual(ctx.words,['Wow moment']);assert.match(ctx.font,/Booth Display/);
+ assert.deepEqual(ctx.words,['Wow moment']);assert.match(ctx.font,/Booth Display/);assert.equal(ctx.textAlign,'left');
  assert.equal(ctx.words.some(word=>/designmyx|myntra|attending/i.test(word)),false);
  const blank=context();drawMomentCaption(blank,{width:1440,top:1500,bottom:400,caption:''});assert.deepEqual(blank.words,[]);
  assert.equal(normalizeMomentCaption('  My\n happy  moment  '),'My happy moment');
@@ -44,8 +45,9 @@ test('custom caption uses the same display font and introduces no event branding
 test('caption preview and download use the same source and caption; only the display copy is scaled',()=>{
  const source={width:3840,height:2160},native=context(),preview=context();
  const full={getContext:()=>native},small={getContext:()=>preview};
- renderMomentCard(full,source,'A moment to remember');renderMomentCard(small,source,'A moment to remember',640);
- const layout=polaroidLayout(source);
+ const options={capturedAt:Date.UTC(2026,11,1,12,42)};
+ renderMomentCard(full,source,'A moment to remember',undefined,options);renderMomentCard(small,source,'A moment to remember',640,options);
+ const layout=polaroidLayout(source,{footerRatio:.34});
  assert.equal(full.width,layout.width);assert.equal(full.height,layout.height);assert.equal(small.width,640);
  assert.deepEqual(native.images,[[source,layout.photo.x,layout.photo.y]]);
  assert.deepEqual(preview.images,native.images);assert.deepEqual(preview.words,native.words);
@@ -59,4 +61,29 @@ test('long captions stay inside the border and cannot paint over the photograph'
  drawMomentCaption(ctx,{width:1422,top,bottom,caption:'This is a wonderful moment with all of my favourite people and memories that I will always want to keep close forever.'});
  assert.ok(positions.length<=3);
  for(const {y,size}of positions){assert.ok(y-size*.6>top);assert.ok(y+size*.6<top+bottom);}
+});
+
+
+test('portrait and landscape exports keep native pixels and reserve separate caption and signature areas',()=>{
+ for(const source of [{width:3024,height:4032},{width:3840,height:2160},{width:720,height:1280}]){
+  const ctx=context(),positions=[],canvas={getContext:()=>ctx},logo={width:715,height:149};
+  ctx.fillText=function(text,x,y){positions.push({text,x,y,size:parseFloat(this.font.split(' ')[1])});};
+  const capturedAt=Date.UTC(2026,11,1,12,42);
+  renderMomentCard(canvas,source,'A lovely moment '.repeat(8),undefined,{capturedAt,logo});
+  const layout=polaroidLayout(source,{footerRatio:.34}),top=layout.pad+source.height;
+  assert.deepEqual(ctx.images[0],[source,layout.pad,layout.pad]);
+  assert.equal(ctx.images[1][0],logo);
+  const signature=positions.slice(-2),caption=positions.slice(0,-2);
+  assert.equal(signature[0].text,'TAKEN AT DESIGNMYX');
+  assert.equal(signature[1].text,momentTimestamp(capturedAt));
+  for(const item of caption){assert.ok(item.x<canvas.width*.1);assert.ok(item.y-item.size*.6>top);assert.ok(item.y+item.size*.6<signature[0].y-signature[0].size);}
+  assert.ok(signature[1].y+signature[1].size<canvas.height);
+ }
+});
+
+test('capture time is deterministic across edits and invalid timestamps never become download time',()=>{
+ const capturedAt=Date.UTC(2026,11,1,12,42),ctx=context(),canvas={getContext:()=>ctx},source={width:1440,height:1920};
+ renderMomentCard(canvas,source,'First caption',640,{capturedAt});const first=ctx.words.at(-1);
+ renderMomentCard(canvas,source,'Another caption',640,{capturedAt});assert.equal(ctx.words.at(-1),first);
+ assert.match(first,/1 DEC 2026/);assert.equal(momentTimestamp(undefined),'');
 });

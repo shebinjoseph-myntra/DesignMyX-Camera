@@ -1,17 +1,19 @@
 import {useEffect,useRef,useState} from 'react';
 import {renderMomentCard,composeMomentCard} from './momentCard.js';
 import {loadCaptionFont} from '../slotmachine/shared/polaroidCaption.js';
+import {loadMomentBrand} from './momentBrand.js';
 import {exportCanvas} from '../slotbooth/capture.js';
 
 export default function MemoryPreview({photo,onDone}){
  const [caption,setCaption]=useState(''),[downloading,setDownloading]=useState(false),[error,setError]=useState('');
- const canvas=useRef(null),root=useRef(null),heading=useRef(null),busy=useRef(false),fontsReady=useRef(false),urls=useRef([]),alive=useRef(true);
+ const canvas=useRef(null),root=useRef(null),heading=useRef(null),busy=useRef(false),assetsReady=useRef(false),logo=useRef(null),urls=useRef([]),alive=useRef(true);
  const source=photo.source;
+ const capturedAt=photo.capturedAt;
  useEffect(()=>{alive.current=true;heading.current?.focus();return()=>{alive.current=false;urls.current.forEach(URL.revokeObjectURL);urls.current=[];};},[]);
  useEffect(()=>{
-  let active=true;const paint=()=>{if(active&&canvas.current)renderMomentCard(canvas.current,source,caption,Math.min(1000,Math.max(540,innerWidth*(devicePixelRatio||1)*.8)));};
-  paint();if(!fontsReady.current)void loadCaptionFont().then(()=>{fontsReady.current=true;paint();});return()=>{active=false;};
- },[source,caption]);
+  let active=true;const paint=()=>{if(active&&canvas.current)renderMomentCard(canvas.current,source,caption,Math.min(1000,Math.max(540,innerWidth*(devicePixelRatio||1)*.8)),{capturedAt,logo:logo.current});};
+  paint();if(!assetsReady.current)void Promise.all([loadCaptionFont(),loadMomentBrand()]).then(([,brand])=>{logo.current=brand;assetsReady.current=true;paint();}).catch(()=>{if(active)setError('Couldn’t load the event sticker. Download will try again.');});return()=>{active=false;};
+ },[source,caption,capturedAt]);
  useEffect(()=>{
   const key=event=>{
    if(event.key==='Escape'&&!busy.current){event.preventDefault();onDone();}
@@ -25,7 +27,7 @@ export default function MemoryPreview({photo,onDone}){
  const download=async()=>{
   if(busy.current)return;busy.current=true;setDownloading(true);setError('');
   try{
-   const rendered=await composeMomentCard(source,caption),output=await exportCanvas(rendered,{type:'image/png'});
+   const rendered=await composeMomentCard(source,caption,{capturedAt}),output=await exportCanvas(rendered,{type:'image/png'});
    if(!alive.current){URL.revokeObjectURL(output.url);return;}
    urls.current.push(output.url);
    const link=document.createElement('a');link.href=output.url;link.download=`my-moment-${Date.now()}.png`;document.body.appendChild(link);link.click();link.remove();
