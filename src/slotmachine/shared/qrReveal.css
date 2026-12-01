@@ -1,0 +1,36 @@
+/* Phone transfer is the primary result action on the portrait kiosk. */
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-layout{gap:4cqw}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-photo-scene{gap:3cqw}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-photo-card{width:66cqw;margin-inline:auto}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-details{text-align:left}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-phone-primary{display:flex;align-items:center;gap:4cqw;padding:3cqw;margin:0 0 3cqw;background:var(--studio-surface);border:1px solid var(--studio-line);border-radius:2cqw;position:static;transform:none;width:100%;box-sizing:border-box}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-phone-primary .memory-qr{width:25cqw;height:25cqw;padding:1.2cqw;box-sizing:border-box;flex:none;background:white;border-radius:1cqw;box-shadow:none}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-qr img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-qr-error{font:500 2.5cqw/1.5 Geist,Arial,sans-serif;color:#453442}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-transfer-label{font:500 1.6cqw/1.5 "Geist Mono",monospace;letter-spacing:.08em;color:var(--studio-accent);display:block;margin-bottom:1.2cqw}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-phone-copy h2{font:500 4cqw/1.13 Geist,Arial,sans-serif;letter-spacing:-.035em;color:var(--studio-ink);margin:0 0 1.5cqw}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-phone-copy>p{font:400 2.4cqw/1.5 Geist,Arial,sans-serif;color:var(--studio-muted);margin:0 0 1.5cqw;white-space:normal}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-phone-copy small{font:400 1.8cqw/1.4 Geist,Arial,sans-serif;color:var(--studio-muted)}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-secondary-actions{display:grid;grid-template-columns:1fr;gap:2cqw;align-items:stretch}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-choice{margin:0;display:flex;flex-direction:column;gap:0}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-secondary-actions .memory-save,:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-choice button{display:flex;align-items:center;justify-content:center;gap:1.5cqw;box-sizing:border-box;width:100%;min-height:9cqw;padding:2cqw 1cqw;margin:0;background:transparent;border:1px solid var(--studio-line);border-radius:1cqw;color:var(--studio-ink);text-decoration:none;font:500 2.5cqw/1.3 Geist,Arial,sans-serif;white-space:normal;box-shadow:none}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-save svg{width:3cqw;height:3cqw}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-choice small{display:block;margin:1.5cqw 2cqw 0;text-align:center;color:var(--studio-muted);font:400 2.2cqw/1.5 Geist,Arial,sans-serif}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-retake-next{width:100%;display:flex;align-items:center;justify-content:center;gap:2cqw;min-height:8cqw;padding:2cqw;margin:1.2cqw 0 0;border:0;border-radius:1cqw;background:transparent;color:var(--studio-accent);font:500 2.8cqw Geist,Arial,sans-serif}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-feedback{text-align:center;margin:1cqw 0 0;font-size:1.8cqw}
+
+/* A clear exit resets the booth for the next guest, without inviting repeat captures. */
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-close{display:flex;align-items:center;justify-content:center;gap:2cqw;width:100%;min-height:9cqw;box-sizing:border-box;margin:3cqw 0 0;padding:2cqw;border:1px solid var(--studio-line);border-radius:1cqw;background:var(--studio-surface);color:var(--studio-ink);font:500 3cqw/1.3 Geist,Arial,sans-serif;cursor:pointer}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-close span{font-size:4cqw;font-weight:400;line-height:1}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-close:hover{border-color:var(--studio-muted)}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-choice button{border-color:var(--studio-accent);color:var(--studio-accent)}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview button:focus-visible{outline:2px solid var(--studio-accent);outline-offset:3px}
+/* Both choices remain on the same row; wall membership is a reversible action. */
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-secondary-actions{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:2cqw;align-items:stretch}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-close{margin:0;min-height:10cqw;height:100%}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-choice button{min-height:10cqw;height:100%;padding:2cqw}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-choice button[aria-pressed=true]{background:var(--studio-surface);color:var(--studio-ink);border-color:var(--studio-muted)}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-choice button:disabled{opacity:.6;cursor:wait}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-wall-note{font:400 2.1cqw/1.5 Geist,Arial,sans-serif;color:var(--studio-muted);text-align:center;margin:2cqw 0 0}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-toast{position:absolute;z-index:90;top:5cqw;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;gap:3cqw;box-sizing:border-box;width:78cqw;padding:3cqw 3.5cqw;border-radius:1.5cqw;border:1px solid var(--studio-line);background:var(--studio-surface);color:var(--studio-ink);box-shadow:0 2cqw 7cqw #0004;font:500 2.7cqw/1.4 Geist,Arial,sans-serif}
+:is(.smv2,.smv3,.smv4,.smv5) .memory-preview.memory-preview .memory-toast button{padding:.5cqw;background:none;border:0;color:var(--studio-ink);font:400 4.5cqw/1 Arial,sans-serif;cursor:pointer}

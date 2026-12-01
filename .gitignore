@@ -1,0 +1,33 @@
+# Installed packages and generated output
+node_modules/
+/dist/
+/coverage/
+*.log
+*.zip
+
+# Runtime photos, moderation state, access codes and backups
+/data/
+/uploads/
+/photos/
+/server/shared/
+/server/outbox/
+/backups/
+/.local/
+.moderator-key
+*.sqlite
+*.sqlite3
+*.db
+
+# Secrets belong in the host's environment, never Git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor / OS files
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,68 @@
+# DesignMyX Camera
+
+A mobile V5 photo booth and live, moderated event wall for designMYX. Guests capture a Polaroid, optionally download it, and submit their name/photo for approval. Only approved photos appear on the wall.
+
+## Run locally
+
+Use **Node 24 LTS**. From this repository's root:
+
+```sh
+npm ci
+npm run setup:git
+npm run build
+npm start
+```
+
+- Camera: http://localhost:8080/
+- Event screen: http://localhost:8080/wall
+- Moderation: http://localhost:8080/moderate
+
+On first start, a random moderator access code is saved in `data/.moderator-key`. Open that file locally to sign in. Runtime photos, access codes, `.env` files and generated builds are ignored by Git. On a host, use a persistent `DATA_DIR` and set the moderator code through the host's secret settings if desired.
+
+For frontend development, keep `npm start` running for the API and run `npm run dev` in a second terminal; use http://localhost:5175/.
+
+## Host it
+
+This app requires **a Node service, HTTPS, and a persistent disk**. Static hosting alone is insufficient. Use one application instance; the supplied Dockerfile and Compose configuration are portable across container-capable hosts.
+
+```sh
+docker compose up --build -d
+```
+
+Connect the hosting service to **this repository's `main` branch**, enable deployment after successful checks, and mount its persistent disk at `/data`. Subsequent pushes to `main` can then redeploy the website automatically. The hosting provider/domain has not been selected or connected by this repository setup.
+
+See **[the deployment guide](docs/DEPLOYMENT.md)** for the exact hosting contract and update process. See [operations](docs/OPERATIONS.md) for moderation, wall configuration, camera requirements and event-day details.
+
+## Make and publish changes
+
+Work in this Git checkout rather than making another copy of the app.
+
+```sh
+git pull --ff-only
+# Edit files, then validate:
+npm run check
+# Stage only the intended source changes:
+git add src public server README.md docs
+# Include any other configuration files you intentionally edited.
+git diff --cached --stat
+git commit -m "Describe the change"
+git push origin main
+```
+
+After editing on GitHub, run `git pull --ff-only` here before making new local changes. If Git reports a conflict, resolve it without force-pushing. Your host must have auto-deploy enabled for a push to update the public website.
+
+The pre-commit guard is enabled by `npm run setup:git`; GitHub Actions also checks for common accidental credential leaks, tests moderation with 200 submissions, builds the frontend and smoke-tests the Docker image. It does not contain deployment credentials.
+
+## Main files
+
+| Change | Location |
+| --- | --- |
+| Camera defaults, title/date and floating placement | `src/slotmachinev5/SlotMachineV5.jsx` |
+| Photo result and submission UI | `src/slotmachinev5/MemoryPreview.jsx` |
+| Polaroid caption | `src/slotmachine/shared/polaroidCaption.js` |
+| Wall composition and rotation | `src/EventWall.jsx`, `src/CollageWall.jsx`, `src/wallLayout.js` |
+| Wall/result styling | `src/event.css` |
+| Moderator UI | `src/Moderation.jsx`, `src/moderation.css` |
+| Shared API and persistence | `server/index.mjs` |
+
+The preserved caption date is 26 November 2026; set the final event date before deployment. Brand assets and font licenses are documented in [third-party notices](NOTICE.md).

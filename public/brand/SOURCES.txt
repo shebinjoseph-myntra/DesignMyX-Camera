@@ -1,0 +1,6 @@
+Event brand references and logo/emblem assets:
+https://leadershipcircle.myntra.com/
+https://leadershipcircle.myntra.com/app/assets/images/designmyx-26-dark.svg
+https://leadershipcircle.myntra.com/app/assets/images/myntra-emblem.png
+Palette reference: /app/assets/css/desktop.fb8a91d4244d6fb55361.css on the same event site.
+Ribbon artwork in src/BrandRibbons.jsx is original SVG using those event colours.
