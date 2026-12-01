@@ -661,6 +661,7 @@ export function createBooth(els, ui){
     setFoot("warn","That camera is unavailable. Your previous camera is active.");return false;
   }
   function stop(){
+    displayedRibbons=false;displayedMask=false;
     startupEpoch++;captureEpoch++; busy=false; countEl.dataset.on="0";
     clearTimeout(visionStartTimer);visionStartTimer=null;
     cancelAnimationFrame(visionStartFrame);visionStartFrame=null;
