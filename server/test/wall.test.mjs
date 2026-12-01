@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {createApp} from '../index.mjs';
+import {prepareLaptopStorage} from '../laptop-storage.mjs';
 import {wallBatch,collageSlots} from '../../src/wallLayout.js';
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=';
 const access=crypto.randomBytes(18).toString('base64url');
@@ -101,4 +102,61 @@ test('unmoderated legacy records migrate to pending without losing images; confi
     const cookie=await signIn(f),queue=await (await f.request('/api/moderator/attendees',{headers:{Cookie:cookie}})).json();assert.equal(queue.counts.pending,1);
     assert.equal((await f.request(`/api/moderator/photos/${entry.id}`,{headers:{Cookie:cookie}})).status,200);
   }finally{await f.cleanup();}
+});
+
+
+test('approval physically moves the complete attendee folder and restores it without losing the photo or name',async()=>{
+  const f=await fixture(),entry=payload('Folder test attendee');
+  const find=folder=>fs.readdirSync(path.join(f.dataDir,folder)).find(name=>name.endsWith(entry.id));
+  try{
+    const cookie=await signIn(f);
+    assert.equal((await f.request('/api/attendees',post(entry))).status,201);
+    const name=find('Pending');assert.ok(name);
+    const pending=path.join(f.dataDir,'Pending',name);
+    assert.ok(fs.existsSync(path.join(pending,'photo.png')));assert.ok(fs.existsSync(path.join(pending,'thumbnail.png')));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(pending,'details.json'))).name,entry.name);
+    for(const [status,folder,previous] of [['approved','Approved','Pending'],['hidden','Hidden','Approved'],['pending','Pending','Hidden'],['approved','Approved','Pending']]){
+      assert.equal((await f.request(`/api/moderator/attendees/${entry.id}`,change(cookie,status))).status,200);
+      assert.equal(find(previous),undefined);assert.equal(find(folder),name);
+      const directory=path.join(f.dataDir,folder,name),details=JSON.parse(fs.readFileSync(path.join(directory,'details.json')));
+      assert.equal(details.status,status);assert.equal(details.name,entry.name);
+      assert.deepEqual(fs.readFileSync(path.join(directory,'photo.png')),Buffer.from(image.split(',')[1],'base64'));
+      assert.ok(fs.existsSync(path.join(directory,'thumbnail.png')));
+    }
+    await f.restart();assert.equal((await (await f.request('/api/attendees')).json()).photos[0].id,entry.id);
+    assert.equal((await f.request(`/api/attendees/${entry.id}`,{method:'DELETE',headers:{Authorization:`Bearer ${entry.token}`}})).status,200);
+    assert.equal(find('Approved'),undefined);
+  }finally{await f.cleanup();}
+});
+
+test('folder location is recovered after a restart if a move completed before metadata was updated',async()=>{
+  const f=await fixture(),entry=payload();
+  try{
+    await f.request('/api/attendees',post(entry));
+    const name=fs.readdirSync(path.join(f.dataDir,'Pending'))[0];
+    fs.renameSync(path.join(f.dataDir,'Pending',name),path.join(f.dataDir,'Approved',name));
+    await f.restart();
+    assert.equal((await (await f.request('/api/attendees')).json()).photos[0].id,entry.id);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(f.dataDir,'Approved',name,'details.json'))).status,'approved');
+  }finally{await f.cleanup();}
+});
+
+
+test('first laptop launch copies existing data and access code without overwriting an existing Desktop event',()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'v5-laptop-import-'));
+  try{
+    const legacy=path.join(root,'old'),destination=path.join(root,'Desktop','DesignMYX Photos'),entry=payload();
+    fs.mkdirSync(legacy);fs.writeFileSync(path.join(legacy,'.moderator-key'),access);
+    fs.writeFileSync(path.join(legacy,entry.id+'.json'),JSON.stringify({id:entry.id,name:entry.name,ext:'png',status:'pending'}));
+    fs.writeFileSync(path.join(legacy,entry.id+'.png'),Buffer.from(image.split(',')[1],'base64'));
+    fs.writeFileSync(path.join(legacy,'unrelated.txt'),'not event data');
+    assert.equal(prepareLaptopStorage(legacy,destination),true);
+    assert.equal(fs.readFileSync(path.join(destination,'.moderator-key'),'utf8'),access);
+    assert.ok(fs.existsSync(path.join(destination,entry.id+'.png')));
+    assert.ok(fs.existsSync(path.join(legacy,entry.id+'.png')),'previous storage remains a backup');
+    assert.equal(fs.existsSync(path.join(destination,'unrelated.txt')),false);
+    fs.writeFileSync(path.join(destination,'.moderator-key'),'keep-existing-code');
+    assert.equal(prepareLaptopStorage(legacy,destination),false);
+    assert.equal(fs.readFileSync(path.join(destination,'.moderator-key'),'utf8'),'keep-existing-code');
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

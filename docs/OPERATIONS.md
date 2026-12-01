@@ -36,7 +36,7 @@ Dashboard controls:
 - **All submissions** — search by name and browse 24 thumbnails per dashboard page.
 - **Wall settings** — choose the default layout, 24/36/48 photos per centre-layout group, a 10/15/20/30-second rotation, and whether to show names, photo counts and animated ribbons.
 
-The wall reads settings and approved photos every 5 seconds. Pending and hidden photo originals and thumbnails are accessible only to signed-in moderators, including when someone knows their file URL. Approved photos remain public while approved. Guest withdrawal deletes their own stored photo and thumbnail.
+The wall reads settings and approved photos every 5 seconds. Pending and hidden photo originals and thumbnails are accessible only to signed-in moderators, including when someone knows their file URL. Approved photos remain public while approved. Guest withdrawal deletes their own active stored photo and thumbnail. Moderation now physically moves each complete attendee folder between `Pending`, `Approved` and `Hidden` within `DATA_DIR`. Existing flat records migrate automatically, retaining migration backups in `.legacy-backup`. See [laptop-server setup](LAPTOP-SERVER.md) for the Desktop workflow.
 
 Existing photos from the earlier, unmoderated edition are retained but moved to Awaiting approval on first start. No photos are automatically approved during migration. Runtime data is excluded from Git and container build contexts. Back up the persistent data directory before a deployment or migration.
 

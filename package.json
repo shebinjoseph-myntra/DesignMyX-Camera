@@ -10,7 +10,8 @@
     "test": "node --test server/test/*.test.mjs scripts/test-repo-guard.mjs",
     "check:repo": "node scripts/check-repo.mjs",
     "check": "npm run check:repo && npm test && npm run build",
-    "setup:git": "git config core.hooksPath .githooks"
+    "setup:git": "git config core.hooksPath .githooks",
+    "start:laptop": "node scripts/start-laptop.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.14",

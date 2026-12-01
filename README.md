@@ -21,6 +21,12 @@ On first start, a random moderator access code is saved in `data/.moderator-key`
 
 For frontend development, keep `npm start` running for the API and run `npm run dev` in a second terminal; use http://localhost:5175/.
 
+## Run the event from your laptop
+
+Double-click **Start Laptop Server.command** on a Mac, or run `npm run start:laptop`. Photos are stored in **Desktop/DesignMYX Photos/Pending**, **Approved** and **Hidden**, with one folder per attendee. Moderation physically moves those folders. Existing local photos and the access code are imported on first launch, keeping the previous data as a backup.
+
+[Laptop setup and network requirements](docs/LAPTOP-SERVER.md). A company-approved HTTPS address is still needed for guests’ phones; starting the local server alone does not publish it online.
+
 ## Host it
 
 This app requires **a Node service, HTTPS, and a persistent disk**. Static hosting alone is insufficient. Use one application instance; the supplied Dockerfile and Compose configuration are portable across container-capable hosts.

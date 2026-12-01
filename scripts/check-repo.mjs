@@ -1,5 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 // This is a focused guard for common accidental leaks, not a complete security scanner.
 const staged=process.argv.includes('--staged');
@@ -17,7 +19,10 @@ const patterns=[
   ['hardcoded access code',/\b(?:MODERATOR_KEY|moderatorKey|apiKey|api_key|password|accessCode)\s*[:=]\s*['"][^'"\r\n]{12,}['"]/],
 ];
 const localSecrets=[];
-if(fs.existsSync('data/.moderator-key'))localSecrets.push(fs.readFileSync('data/.moderator-key','utf8').trim());
+for(const directory of ['data',process.env.DATA_DIR,path.join(os.homedir(),'Desktop','DesignMYX Photos')].filter(Boolean)){
+  const file=path.join(directory,'.moderator-key');
+  if(fs.existsSync(file))localSecrets.push(fs.readFileSync(file,'utf8').trim());
+}
 if(process.env.MODERATOR_KEY)localSecrets.push(process.env.MODERATOR_KEY);
 for(const file of files){
   if(forbidden.test(file) || /(^|\/)\.env(?:\..*)?$/.test(file) && !file.endsWith('.env.example'))failures.push(`${file}: runtime data, build output or secret file`);

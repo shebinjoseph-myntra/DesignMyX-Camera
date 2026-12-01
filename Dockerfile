@@ -8,7 +8,7 @@ RUN npm run build
 FROM node:24-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
-COPY server/index.mjs ./server/index.mjs
+COPY server/*.mjs ./server/
 RUN mkdir /data && chown node:node /data
 USER node
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data

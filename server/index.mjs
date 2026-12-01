@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import {createPhotoStore} from './photo-store.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.ttf':'font/ttf', '.wasm':'application/wasm', '.cjs':'text/javascript', '.txt':'text/plain' };
@@ -45,14 +46,7 @@ export function createApp({ dataDir=process.env.DATA_DIR || path.join(project,'d
   }
   if (moderatorKey.length<12) throw new Error('MODERATOR_KEY must contain at least 12 characters.');
   const sessions=new Map(), attempts=new Map();
-  const photos=new Map();
-  for (const file of fs.readdirSync(dataDir).filter(f=>/^[a-f0-9-]{36}\.json$/.test(f))) {
-    const record=JSON.parse(fs.readFileSync(path.join(dataDir,file),'utf8'));
-    if (!validId(record.id) || !['jpg','png'].includes(record.ext) || !fs.existsSync(path.join(dataDir,`${record.id}.${record.ext}`))) continue;
-    // Previously published files are retained, but require approval for the new moderated wall.
-    if (!statuses.includes(record.status)) { record.status='pending'; writeJson(path.join(dataDir,file),record); }
-    photos.set(record.id,record);
-  }
+  const store=createPhotoStore(dataDir),photos=store.records;
   const settingsPath=path.join(dataDir,'wall-settings.json');
   let settings=fs.existsSync(settingsPath) ? validateSettings(JSON.parse(fs.readFileSync(settingsPath,'utf8'))) || {...defaultSettings} : {...defaultSettings};
   const sessionToken=req => /(?:^|;\s*)myx_moderator=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
@@ -66,7 +60,7 @@ export function createApp({ dataDir=process.env.DATA_DIR || path.join(project,'d
     url:`/photos/${record.id}${record.thumbExt?'.thumb':''}.${record.thumbExt || record.ext}`, fullUrl:`/photos/${record.id}.${record.ext}` });
   const moderatorPhoto=record=>({ id:record.id,name:record.name,createdAt:record.createdAt,status:record.status,
     url:`/api/moderator/photos/${record.id}?size=thumb`,fullUrl:`/api/moderator/photos/${record.id}` });
-  const updateRecord=(record,patch)=>{ const updated={...record,...patch};writeJson(path.join(dataDir,`${record.id}.json`),updated);photos.set(record.id,updated);return updated; };
+  const updateRecord=(record,patch)=>store.update(record,patch);
   function serveFile(req,res,file) {
     fs.stat(file,(error,stat)=>{
       if (error || !stat.isFile()) return json(res,404,{message:'Not found.'});
@@ -122,7 +116,7 @@ export function createApp({ dataDir=process.env.DATA_DIR || path.join(project,'d
         if(photoMatch && ['GET','HEAD'].includes(req.method)) {
           const record=photos.get(photoMatch[1]);if(!record)return json(res,404,{message:'Photo not found.'});
           const thumb=url.searchParams.get('size')==='thumb' && record.thumbExt;
-          return serveFile(req,res,path.join(dataDir,`${record.id}${thumb?'.thumb':''}.${thumb?record.thumbExt:record.ext}`));
+          return serveFile(req,res,store.file(record,!!thumb));
         }
         const match=/^\/api\/moderator\/attendees\/([a-f0-9-]{36})$/.exec(pathname);
         if(match && req.method==='PATCH') {
@@ -151,20 +145,15 @@ export function createApp({ dataDir=process.env.DATA_DIR || path.join(project,'d
         const image=imageData(body.image,8*1024*1024), thumbnail=body.thumbnail?imageData(body.thumbnail,512*1024):null;
         if(!image || (body.thumbnail && !thumbnail))return json(res,400,{message:'Invalid photo (maximum 8 MB) or thumbnail (maximum 512 KB).'});
         const record={id:body.id,name:body.name.trim(),createdAt:Date.now(),ext:image.ext,tokenHash:hash(body.token),status:'pending',...(thumbnail?{thumbExt:thumbnail.ext}:{})};
-        const files=[path.join(dataDir,`${record.id}.${record.ext}`),...(thumbnail?[path.join(dataDir,`${record.id}.thumb.${thumbnail.ext}`)]:[])];
-        try {
-          fs.writeFileSync(files[0],image.buffer,{flag:'wx'});if(thumbnail)fs.writeFileSync(files[1],thumbnail.buffer,{flag:'wx'});
-          writeJson(path.join(dataDir,`${record.id}.json`),record);
-        } catch(error) {for(const file of files)fs.rmSync(file,{force:true});throw error;}
-        photos.set(record.id,record);return json(res,201,{id:record.id,status:'pending',token:body.token});
+        store.add(record,image.buffer,thumbnail?.buffer);
+        return json(res,201,{id:record.id,status:'pending',token:body.token});
       }
       if (pathname.startsWith('/api/attendees/') && req.method==='DELETE') {
         const id=pathname.slice('/api/attendees/'.length),record=photos.get(id);
         if(!record)return json(res,404,{message:'Photo not found.'});
         const token=String(req.headers.authorization || '').replace(/^Bearer /,'');
         if(!validId(token) || hash(token)!==record.tokenHash)return json(res,403,{message:'Only the person who submitted this photo can remove it.'});
-        fs.rmSync(path.join(dataDir,`${id}.json`),{force:true});photos.delete(id);
-        fs.rmSync(path.join(dataDir,`${id}.${record.ext}`),{force:true});if(record.thumbExt)fs.rmSync(path.join(dataDir,`${id}.thumb.${record.thumbExt}`),{force:true});
+        store.remove(record);
         return json(res,200,{ok:true});
       }
       if(pathname.startsWith('/api/'))return json(res,404,{message:'Endpoint not found.'});
@@ -172,7 +161,7 @@ export function createApp({ dataDir=process.env.DATA_DIR || path.join(project,'d
       if(pathname.startsWith('/photos/')) {
         const match=/^\/photos\/([a-f0-9-]{36})(\.thumb)?\.(jpg|png)$/.exec(pathname),record=match && photos.get(match[1]);
         if(!record || record.status!=='approved' || (match[2]?record.thumbExt:record.ext)!==match[3])return json(res,404,{message:'Photo not found.'});
-        return serveFile(req,res,path.join(dataDir,`${record.id}${match[2]?'.thumb':''}.${match[3]}`));
+        return serveFile(req,res,store.file(record,!!match[2]));
       }
       if(['/', '/wall','/wall/','/moderate','/moderate/'].includes(pathname))return serveFile(req,res,path.join(distDir,'index.html'));
       const file=path.resolve(distDir,'.'+decodeURIComponent(pathname));
