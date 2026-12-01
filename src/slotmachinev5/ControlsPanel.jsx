@@ -9,7 +9,7 @@ export default function ControlsPanel({s,set,running,starting,onStart,onStop,onC
     <p className="v5-operator-note">Outside the guest scene · H to hide</p>
     <fieldset disabled={busy}><legend>Machine placement</legend>{[["podium","On podium"],["floating","Floating"]].map(([placement,label])=><button type="button" key={placement} aria-pressed={s.placement===placement} onClick={()=>set({placement})}>{label}</button>)}</fieldset>
     <fieldset><legend>Studio background</legend>{['black','white'].map(background=><button type="button" key={background} aria-pressed={s.background===background} onClick={()=>set({background})}>{background==='black'?'Dark rose':'Light rose'}</button>)}</fieldset>
-    <p className="v5-operator-note">Full camera frame · native aspect<br/>Preview and photo use the same view.<br/>Original pixels · lossless download.</p>
+    <p className="v5-operator-note">Full camera frame · native aspect<br/>Preview and photo use the same view.<br/>Full resolution · JPG or lossless PNG.</p>
     <label>Title on the Polaroid<input type="text" value={s.title} maxLength={50} onChange={event=>set({title:event.target.value})}/></label>
     <label>Event date<input type="date" value={s.eventDate} onChange={event=>set({eventDate:event.target.value})}/></label>
     <fieldset disabled={busy}><legend>Preparation delay</legend>{TIMER_OPTIONS.map(seconds=><button type="button" key={seconds} aria-pressed={s.seconds===seconds} onClick={()=>set({seconds})}>{seconds} seconds</button>)}</fieldset>

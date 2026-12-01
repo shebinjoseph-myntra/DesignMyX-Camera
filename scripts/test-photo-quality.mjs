@@ -59,3 +59,18 @@ test('lossless download preserves final dimensions without JPEG recompression',a
  const result=await exportCanvas(canvas,{type:'image/png'});
  assert.equal(calls,1);assert.equal(result.width,2134);assert.equal(result.height,1720);assert.equal(result.blob.type,'image/png');URL.revokeObjectURL(result.url);
 });
+
+
+test('moments default to high-quality JPEG with native dimensions and one encoding pass',async()=>{
+ const {exportMomentCard}=await import('../src/slotmachinev5/momentExport.js');let calls=0;
+ const canvas={width:4480,height:6200,toBlob(callback,type,quality){calls++;assert.equal(type,'image/jpeg');assert.equal(quality,.95);callback(new Blob(['jpg'],{type}));}};
+ const result=await exportMomentCard(canvas);
+ assert.equal(calls,1);assert.equal(result.width,4480);assert.equal(result.height,6200);assert.equal(result.extension,'jpg');assert.equal(result.blob.type,'image/jpeg');URL.revokeObjectURL(result.url);
+});
+
+test('moments retain an explicit lossless PNG option at the same dimensions',async()=>{
+ const {exportMomentCard}=await import('../src/slotmachinev5/momentExport.js');
+ const canvas={width:4480,height:6200,toBlob(callback,type){assert.equal(type,'image/png');callback(new Blob(['png'],{type}));}};
+ const result=await exportMomentCard(canvas,'png');
+ assert.equal(result.width,4480);assert.equal(result.height,6200);assert.equal(result.extension,'png');assert.equal(result.blob.type,'image/png');URL.revokeObjectURL(result.url);
+});

@@ -7,7 +7,7 @@ A floating mobile camera for capturing moments, writing a personal caption and d
 - Camera: https://shebinjoseph-myntra.github.io/DesignMyX-Camera/
 - Sample wall: https://shebinjoseph-myntra.github.io/DesignMyX-Camera/?view=wall
 
-This public Pages edition supports camera capture, editable personal captions and lossless photo download, plus both wall layouts using labelled vector sample cards. It does not upload photos, connect to the laptop, access Drive, provide moderation or share real submissions across devices. Existing attendee photos and access codes are not included. The Node backend remains available separately when explicitly started locally.
+This public Pages edition supports camera capture, editable personal captions and full-resolution photo download, plus both wall layouts using labelled vector sample cards. It does not upload photos, connect to the laptop, access Drive, provide moderation or share real submissions across devices. Existing attendee photos and access codes are not included. The Node backend remains available separately when explicitly started locally.
 
 Pushes to `main` automatically rebuild and publish this frontend through the **Deploy GitHub Pages** workflow. `npm run build:pages` builds this edition to ignored `pages-dist/`; `npm run build` still builds the separate Node-backed edition to `dist/`. Query-based wall URLs work without a server route or GitHub Pages SPA redirect.
 
@@ -15,7 +15,7 @@ Pushes to `main` automatically rebuild and publish this frontend through the **D
 
 - Choose **No delay**, 1, 2, 3, 4, 5 or 10 seconds in the top-right timer or the machine selector.
 - Use the top-right camera icon to switch front/back cameras. A missing rear camera restores the working front camera. Front preview/export are mirrored; rear preview/export are not.
-- Capture opens the caption editor directly. Type a thought or your name; the Polaroid preview and download use the same display font and words. The left-aligned caption sits above a small capture date/time (in the capturing device’s local time zone) and a tilted official DesignMYX logo sticker in the white footer. The capture time stays fixed while editing. Download creates a full-resolution PNG; Done returns to the camera.
+- Capture opens the caption editor directly. Type a thought or your name; the Polaroid preview and download use the same display font and words. The left-aligned caption sits above a small capture date/time (in the capturing device’s local time zone) and a tilted official DesignMYX logo sticker in the white footer. The capture time stays fixed while editing. Download defaults to high-quality JPG (quality 0.95) for smaller files, with lossless PNG available in the format selector; Done returns to the camera.
 - The result screen has no attendee submission form or storage notice. AR is optional and defaults off in this moments version; enable it in operator settings if needed.
 
 Countdowns use an absolute deadline, so delayed callbacks do not add seconds. The native captured canvas goes straight into review: no PNG serialization, font wait or print animation is on the capture-to-review path. Encoding happens only on Download. Camera compositing and the 3D scene pause while the editor is open.
@@ -42,7 +42,7 @@ The browser is asked for its highest available camera-stream resolution with cam
 
 The entire camera frame is fitted inside the pod and uses the same mirror and aspect in the frozen result. If the device frame and pod have different proportions, unused space surrounds the live image. Capture reads the same camera stream and freezes the ribbon artwork and foreground mask already displayed. It does not take a separate `ImageCapture` exposure, rerun tracking or change the ribbon projection at the shutter.
 
-The photo is placed into its Polaroid border at exactly one source pixel per output pixel, with no recrop, rescale or photo filter. Borders adapt around the source dimensions. Download uses lossless PNG and adds the caption, timestamp and event sticker outside the photograph. Only the live display/tracking copies are smaller for responsiveness; their reduced resolution is never used for the photograph itself. This preserves the highest stream detail exposed by the browser; it does not promise the proprietary processing or still-sensor modes of a native camera app.
+The photo is placed into its Polaroid border at exactly one source pixel per output pixel, with no recrop, rescale or photo filter. Borders adapt around the source dimensions. Download defaults to high-quality JPG (quality 0.95), with optional lossless PNG. Both preserve the complete output dimensions and add the caption, timestamp and event sticker outside the photograph. JPG applies lossy compression, so it preserves resolution but is not pixel-identical; size and visible differences depend on the photo and browser encoder. No size target or resolution reduction is applied. Only the live display/tracking copies are smaller for responsiveness; their reduced resolution is never used for the photograph itself. This preserves the highest stream detail exposed by the browser; it does not promise the proprietary processing or still-sensor modes of a native camera app.
 
 ## Run locally
 
