@@ -1,3 +1,4 @@
+import {modelDiagnostics} from "../engine/modelDiagnostics.js";
 import {devicePerformance,screenStamp,screenChanged,modelDrawingSize} from "../engine/livePerformance.js";
 import {screenBezel} from "../slotmachine/shared/screenBezel.js";
 import {floatingPose,validPlacement,floatingFraming} from "../slotmachine/shared/scenePreferences.js";
@@ -154,6 +155,7 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
   const gl=renderer.getContext();
   const maxDrawingDimension=Math.min(renderer.capabilities.maxTextureSize,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
 
+  const diagnostics=modelDiagnostics(canvas,renderer);
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studio = createProductStudio();
@@ -573,6 +575,7 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
     fc++; drawScreen(now); // Upload only when the camera compositor produced a new frame.
     updateCard(now);
     renderer.render(scene, camera);
+    diagnostics.update();
   }
 
   function resize() {
@@ -625,6 +628,7 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
     destroy() {
       cancelAnimationFrame(raf); clearTimeout(S.holdTimer); ro.disconnect();
       canvas.removeEventListener("pointermove", onMove); canvas.removeEventListener("pointerdown", onDown); canvas.removeEventListener("pointerup", onUp); canvas.removeEventListener("pointerleave", onLeave); canvas.removeEventListener("pointercancel", onLeave);
+      diagnostics.destroy();
       dispose(scene); scene.background?.dispose?.(); environment.dispose?.(); scene.environment?.dispose(); pmrem.dispose(); screenTex.dispose(); neonTexture.dispose(); renderer.dispose();
     },
   };
