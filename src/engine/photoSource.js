@@ -1,33 +1,27 @@
-/** Native still capture where supported; otherwise use the original video, never the small preview canvas. */
-export async function capturePhotoSource(track,video,{timeoutMs=3000}={}){
- if(typeof globalThis.ImageCapture!=='function'||typeof globalThis.createImageBitmap!=='function')return {source:video,still:false,close(){}};
- let expired=false,timer;
- const operation=(async()=>{
-  const camera=new ImageCapture(track);
-  let settings;
-  try{
-   const capabilities=await camera.getPhotoCapabilities();
-   const width=capabilities.imageWidth?.max,height=capabilities.imageHeight?.max;
-   if(width>0&&height>0){
-    const scale=Math.min(1,4096/Math.max(width,height));
-    settings={imageWidth:Math.round(width*scale),imageHeight:Math.round(height*scale)};
-   }
-  }catch{}
-  if(expired)return null;
-  let blob;
-  try{blob=await camera.takePhoto(settings);}
-  catch(error){if(expired)return null;if(!settings)throw error;blob=await camera.takePhoto();}
-  const bitmap=await createImageBitmap(blob);
-  if(expired){bitmap.close();return null;}
-  return {source:bitmap,still:true,close(){bitmap.close();}};
- })();
- try{
-  return await Promise.race([operation,new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(new Error('Still camera timed out'));},timeoutMs);})]);
- }catch{return {source:video,still:false,close(){}};}
- finally{clearTimeout(timer);}
-}
 export const sourceSize=source=>({width:source.videoWidth||source.naturalWidth||source.width,height:source.videoHeight||source.naturalHeight||source.height});
-/** Ask for a detailed source stream; live display and AI processing remain independently bounded. */
-export function cameraConstraints(portrait=false){
- return {facingMode:'user',width:{ideal:portrait?1440:1920},height:{ideal:portrait?1920:1440},frameRate:{ideal:30,max:30}};
+/** Ideals select the camera's best available mode without fixing an aspect ratio or requiring a size. */
+export function cameraConstraints(){
+ return {facingMode:'user',width:{ideal:8192},height:{ideal:8192},resizeMode:{ideal:'none'},frameRate:{ideal:30}};
+}
+/** Camera capability limits, not app export limits; keep the working mode if negotiation fails. */
+export async function maximizeCameraResolution(track){
+ if(!track?.getCapabilities||!track?.applyConstraints)return;
+ try{
+  const capabilities=track.getCapabilities()||{},settings=track.getSettings?.()||{};
+  const width=capabilities.width?.max,height=capabilities.height?.max;
+  if(!width||!height||width<=settings.width&&height<=settings.height)return;
+  const constraints={width:{ideal:width},height:{ideal:height},frameRate:{ideal:30}};
+  if(capabilities.resizeMode?.includes('none'))constraints.resizeMode='none';
+  await track.applyConstraints(constraints);
+ }catch{}
+}
+/** Only the display copy is smaller. The source and exported photograph keep native pixels. */
+export function previewDimensions(source,maxEdge){
+ const native=sourceSize(source),scale=Math.min(1,maxEdge/Math.max(native.width,native.height));
+ return {width:Math.max(1,Math.round(native.width*scale)),height:Math.max(1,Math.round(native.height*scale))};
+}
+/** Fit the complete image in the pod; never use a different crop for the frozen photo. */
+export function containRect(sourceWidth,sourceHeight,width,height){
+ const scale=Math.min(width/sourceWidth,height/sourceHeight),dw=sourceWidth*scale,dh=sourceHeight*scale;
+ return {dx:(width-dw)/2,dy:(height-dh)/2,dw,dh};
 }

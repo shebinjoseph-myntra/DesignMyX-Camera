@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRibbonPreviewCache,drawOccludedRibbon,lightweightRibbonsEnabled} from '../src/engine/ribbonPreview.js';
+import {createRibbonPreviewCache,drawOccludedRibbon,drawPreviewRibbonSnapshot,lightweightRibbonsEnabled} from '../src/engine/ribbonPreview.js';
 
 test('cached ribbons update at 15 fps while every 30 fps camera frame remains available',()=>{
  const cache=createRibbonPreviewCache(15);let cameraFrames=0,ribbonFrames=0;
@@ -50,4 +50,18 @@ test('masking cached ribbons matches the previous person-over-ribbon result at s
   const classic=pixelContext();classic.drawImage(video);classic.drawImage(ribbon);classic.drawImage(pixel(.2,.45,.8,maskAlpha));
   for(let channel=0;channel<4;channel++)assert.ok(Math.abs(lightweight.pixel[channel]-classic.pixel[channel])<1e-12);
  }
+});
+
+test('capture retains the exact visible ribbon snapshot without waiting for a new mask',()=>{
+ const video=pixel(.2,.45,.8),ribbon=pixel(1,.05,.6,.8),foreground=pixel(1,1,1,.35);
+ const previewLayer=pixelContext();drawOccludedRibbon(previewLayer,ribbon,foreground,1,1);
+ const preview=pixelContext();preview.drawImage(video);preview.drawImage(previewLayer);
+ const layer=pixelContext(),canvas={width:1,height:1,get pixel(){return layer.pixel;}};
+ const captured=pixelContext();captured.drawImage(video);
+ drawPreviewRibbonSnapshot(captured,{visible:true,ribbon,foreground},canvas,layer,1,1);
+ assert.deepEqual(captured.pixel,preview.pixel);
+ assert.notDeepEqual(captured.pixel,video.pixel,'The exported image must include the displayed ribbons');
+ const hidden=pixelContext();hidden.drawImage(video);
+ drawPreviewRibbonSnapshot(hidden,{visible:false,ribbon,foreground},canvas,layer,1,1);
+ assert.deepEqual(hidden.pixel,video.pixel);
 });

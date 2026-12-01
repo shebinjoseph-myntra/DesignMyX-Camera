@@ -8,7 +8,8 @@ export default function MemoryPreview({ photo, onShown, onDone, onAddToWall, onR
   const [message, setMessage] = useState("");
   const busy = useRef(false), entry = useRef(null), title = useRef(null), root = useRef(null);
   const id = useRef(crypto.randomUUID());
-  const filename = `my-conference-moment-${id.current.slice(0, 8)}.jpg`;
+  const png=photo.blob?.type==="image/png";
+  const filename = `my-conference-moment-${id.current.slice(0, 8)}.${png?"png":"jpg"}`;
   useEffect(() => { title.current?.focus(); }, []);
   useEffect(() => {
     const key = event => {
@@ -42,7 +43,7 @@ export default function MemoryPreview({ photo, onShown, onDone, onAddToWall, onR
     <div className="result-scroll">
       <header className="result-heading"><img src={assetUrl("/brand/designmyx-26.svg")} alt="designMYX 26"/><p>A MOMENT. ALL YOURS.</p><h1 id="result-title" ref={title} tabIndex={-1}>Your moment is ready<span>.</span></h1></header>
       <figure className="result-photo"><img className="result-polaroid" src={photo.url} alt="Your conference Polaroid" onLoad={onShown}/></figure>
-      <a className="result-download" href={photo.url} download={filename}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download photo<span>JPG</span></a>
+      <a className="result-download" href={photo.url} download={filename}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download photo<span>{png?"PNG":"JPG"}</span></a>
       {!STATIC_PREVIEW && <form data-state={state} className="result-wall-form" onSubmit={submit}>
         <div className="result-form-heading"><span>JOIN THE IDENTITY WALL</span><span>↗</span></div>
         <label htmlFor="attendee-name">Your name</label>

@@ -1,3 +1,4 @@
+import {containRect} from "../engine/photoSource.js";
 import {modelDiagnostics} from "../engine/modelDiagnostics.js";
 import {devicePerformance,screenStamp,screenChanged,modelDrawingSize} from "../engine/livePerformance.js";
 import {screenBezel} from "../slotmachine/shared/screenBezel.js";
@@ -492,8 +493,8 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
     lastScreenStamp=stamp;screenHadFlash=flashing;
     const W = screenCanvas.width, H = screenCanvas.height;
     sctx.fillStyle = "#050507"; sctx.fillRect(0, 0, W, H);
-    const src = S.source; if (src && src.width > 8) { sctx.save(); try { const r=cropRect(src.width,src.height,ar); sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";sctx.drawImage(src,r.sx,r.sy,r.sw,r.sh,0,0,W,H); } catch {} finally { sctx.restore(); } }
-    if (S.frozen) { const f = S.frozen, r = cropRect(f.naturalWidth, f.naturalHeight, ar); sctx.save(); sctx.drawImage(f, r.sx, r.sy, r.sw, r.sh, 0, 0, W, H); sctx.restore(); }
+    const src = S.source; if (src && src.width > 8) { sctx.save(); try { const r=containRect(src.width,src.height,W,H); sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";sctx.drawImage(src,r.dx,r.dy,r.dw,r.dh); } catch {} finally { sctx.restore(); } }
+    if (S.frozen) { const f = S.frozen, r = containRect(f.naturalWidth, f.naturalHeight,W,H); sctx.save(); sctx.drawImage(f,r.dx,r.dy,r.dw,r.dh); sctx.restore(); }
     if (S.flashAt >= 0) { const q = (now - S.flashAt) / 0.28; if (q < 1) { sctx.fillStyle = `rgba(255,255,255,${0.95 * (1 - q) * (1 - q)})`; sctx.fillRect(0, 0, W, H); } else S.flashAt = -1; }
     screenTex.needsUpdate = true;
   }

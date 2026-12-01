@@ -2,15 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {livePerformance,screenStamp,screenChanged,modelDrawingSize} from '../src/engine/livePerformance.js';
 import {inferenceFrame} from '../src/engine/inferenceFrame.js';
-import {CAMERA_FRAME} from '../src/slotmachinev5/polaroidLayout.js';
 import {createWorkerSegmenter} from '../src/engine/segmenterWorker.js';
 
-test('mobile preview reduces texture traffic without reducing photo export dimensions',()=>{
+test('mobile display copy has a bounded pixel budget independent of native capture',()=>{
  const mobile=livePerformance(true),desktop=livePerformance(false);
  assert.ok(mobile.screenWidth*mobile.screenHeight*mobile.fps<=1080*1440*60/8);
  assert.equal(mobile.shadows,false);
- assert.equal(mobile.previewWidth/mobile.previewHeight,CAMERA_FRAME.width/CAMERA_FRAME.height);
- assert.deepEqual(CAMERA_FRAME,{width:1080,height:1440});
+ assert.equal(mobile.previewWidth/mobile.previewHeight,3/4);
  for(const profile of [mobile,desktop]){
   const frame=inferenceFrame(1280,720,3/4,profile.inferenceEdge);
   assert.equal(frame.height,profile.inferenceEdge);

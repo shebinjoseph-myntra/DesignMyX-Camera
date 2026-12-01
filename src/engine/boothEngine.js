@@ -1,5 +1,5 @@
-import {createRibbonPreviewCache,drawOccludedRibbon} from "./ribbonPreview.js";
-import {capturePhotoSource,sourceSize,cameraConstraints} from "./photoSource.js";
+import {createRibbonPreviewCache,drawOccludedRibbon,drawPreviewRibbonSnapshot} from "./ribbonPreview.js";
+import {sourceSize,cameraConstraints,maximizeCameraResolution,previewDimensions,containRect} from "./photoSource.js";
 import {devicePerformance} from "./livePerformance.js";
 import {createWorkerSegmenter} from "./segmenterWorker.js";
 import {refinePersonMask,maskIsFresh} from "./personMask.js";
@@ -21,6 +21,8 @@ export const GRADS=[
 export function createBooth(els, ui){
   const performanceProfile=devicePerformance();
   const lightweightAR=ui.lightweightAR?.()===true;
+  const nativeFrame=ui.nativeFrame?.()===true;
+  let displayedRibbons=false,displayedMask=false;
   const ribbonPreviewCache=createRibbonPreviewCache(15);
   const MP_VER="0.10.14";
   const WASM="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@"+MP_VER+"/wasm";
@@ -318,7 +320,7 @@ export function createBooth(els, ui){
     R.ribbons=ribbonDefs.map(d=>{ const r=new Ribbon(d); R.scene.add(r.root); return r; }); }
   function applyCfg(){ params.twist=cfg.twist; params.speed=cfg.speed; ribbonDefs=defsFromCfg(cfg); if(R3D) rebuildRibbons(); }
   function sizeRibbonCanvas(){ ribbonPreviewCache.invalidate(); const R=R3D; if(!R) return;
-    const w=stage.clientWidth, h=stage.clientHeight;
+    const w=nativeFrame?scene.width:stage.clientWidth, h=nativeFrame?scene.height:stage.clientHeight;
     if(!w||!h) return; // stage is detached/hidden right now — keep the last good size instead of shrinking to a few pixels
     R.renderer.setPixelRatio(Math.min((ui.maxDpr&&ui.maxDpr())||2,window.devicePixelRatio||1)); R.renderer.setSize(w,h,false);
     const ref=16/9, a=w/h; R.camera.aspect=a; R.camera.fov = a>=ref? lensFov(45) : Math.max(lensFov(45), 2*Math.atan(Math.tan(lensFov(45)/2*DEG)*ref*0.6/a)/DEG);
@@ -402,12 +404,16 @@ export function createBooth(els, ui){
   function isRibbonFrame(){ return activeFrame==="designmyx" || activeFrame.startsWith("ribbon"); }
   function sizeScene(){
     if(!stage.clientWidth||!stage.clientHeight) return;
+    if(nativeFrame&&video.videoWidth&&video.videoHeight){
+      const dimensions=previewDimensions(video,Math.max(performanceProfile.previewWidth,performanceProfile.previewHeight));
+      scene.width=dimensions.width;scene.height=dimensions.height;return;
+    }
     const dpr=Math.min((ui.maxDpr&&ui.maxDpr())||2,window.devicePixelRatio||1);
     scene.width=Math.round(stage.clientWidth*dpr);
     scene.height=Math.round(stage.clientHeight*dpr);
   }
   // object-fit:cover rect for the video inside a W×H canvas (no stretching)
-  function coverRect(W,H,source=video){ const size=sourceSize(source),vw=size.width||W, vh=size.height||H, k=Math.max(W/vw,H/vh), dw=vw*k, dh=vh*k; return {dx:(W-dw)/2,dy:(H-dh)/2,dw,dh}; }
+  function coverRect(W,H,source=video){ if(nativeFrame){const size=sourceSize(source);return containRect(size.width,size.height,W,H);} const size=sourceSize(source),vw=size.width||W, vh=size.height||H, k=Math.max(W/vw,H/vh), dw=vw*k, dh=vh*k; return {dx:(W-dw)/2,dy:(H-dh)/2,dw,dh}; }
   function drawVideoMirrored(ctx,W,H,source=video){ const r=coverRect(W,H,source); ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(source,r.dx,r.dy,r.dw,r.dh); ctx.restore(); }
   function drawFrameDecor(ctx,W,H,hi,maskReady){
     if(activeFrame==="none") return;
@@ -492,6 +498,18 @@ export function createBooth(els, ui){
     }
     if(isRibbonFrame()) drawFrontRibbons(ctx,W,H);
     if(isRibbonFrame() && ui.showCornerLogo?.() !== false) drawDmyxLogo(ctx,W,H);
+    if(!hi){displayedRibbons=isRibbonFrame()&&!!R3D&&(!segEnabled||maskReady);displayedMask=segEnabled&&maskReady;}
+  }
+
+  // Export the visible ribbon layers and foreground, without another model inference,
+  // animation tick, camera projection or crop between the screen and the saved photo.
+  function captureDisplayedFrame(ctx,W,H){
+    ctx.clearRect(0,0,W,H);drawVideoMirrored(ctx,W,H,video);
+    if(isRibbonFrame()&&displayedRibbons){
+      drawPreviewRibbonSnapshot(ctx,{visible:displayedRibbons,ribbon:backC,foreground:displayedMask?fgC:null},occludedRibbon,occludedContext,W,H);
+      if(!displayedMask)drawFrontRibbons(ctx,W,H);
+    }else if(!isRibbonFrame()){drawFrameDecor(ctx,W,H,false,false);}
+    if(isRibbonFrame() && ui.showCornerLogo?.() !== false)drawDmyxLogo(ctx,W,H);
   }
 
   function selectFrame(id,preset){
@@ -553,7 +571,7 @@ export function createBooth(els, ui){
     if(handLandmarker){ try{ lastHands=handLandmarker.detectForVideo(video, ts).landmarks||[]; }catch(e){ lastHands=[]; } }
     if(segInflight) return; segInflight=true;
     try{
-      segmenter.setFrameAspect?.(scene.width/scene.height);
+      segmenter.setFrameAspect?.(nativeFrame?video.videoWidth/video.videoHeight:scene.width/scene.height);
       const accepted=segmenter.segmentForVideo(video, ts, (res)=>{
         segInflight=false;
         receiveMask(res);
@@ -601,9 +619,11 @@ export function createBooth(els, ui){
     if(!window.isSecureContext){ return fail("Insecure origin — camera needs http://localhost or https://."); }
     if(!navigator.mediaDevices?.getUserMedia){ return fail("No camera API in this context."); }
     let openedStream;
-    try{ openedStream=await navigator.mediaDevices.getUserMedia({video:cameraConstraints(performanceProfile.mobile && window.innerHeight>window.innerWidth),audio:false}); }
+    try{ openedStream=await navigator.mediaDevices.getUserMedia({video:cameraConstraints(),audio:false}); }
     catch(err){ if(destroyed||startEpoch!==startupEpoch)return; const n=err?.name||"Error"; const m={NotAllowedError:"Permission blocked — allow the camera in the address bar and reload.",NotReadableError:"Camera busy in another app.",NotFoundError:"No camera found."}[n]; return fail(n+(m?" — "+m:"")); }
     if(destroyed||startEpoch!==startupEpoch){ openedStream.getTracks().forEach(t=>t.stop()); return; }
+    await maximizeCameraResolution(openedStream.getVideoTracks()[0]);
+    if(destroyed||startEpoch!==startupEpoch){openedStream.getTracks().forEach(t=>t.stop());return;}
     stream=openedStream;
     video.srcObject=stream; try{ await video.play(); }catch(e){}
     if(destroyed || startEpoch!==startupEpoch) return;
@@ -703,7 +723,7 @@ export function createBooth(els, ui){
 
   let lastBox="";
   function syncSize(){
-    const box=stage.clientWidth+"x"+stage.clientHeight+"@"+(window.devicePixelRatio||1);
+    const box=stage.clientWidth+"x"+stage.clientHeight+"@"+(window.devicePixelRatio||1)+"/"+video.videoWidth+"x"+video.videoHeight;
     if(box===lastBox||!stage.clientWidth||!stage.clientHeight) return;
     lastBox=box; sizeScene(); sizeRibbonCanvas(); renderOverlay();
   }
@@ -799,34 +819,14 @@ export function createBooth(els, ui){
     countEl.dataset.on="0";
     if(ui.flashEnabled?.() !== false){ flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); }
 
-    let photoSource;
     stillProcessing=true;
     try{
-      const track=shotStream.getVideoTracks()[0];
-      // Preserve the shutter-time fallback while the still-photo API is working.
-      const fallback=document.createElement("canvas");
-      fallback.width=video.videoWidth;fallback.height=video.videoHeight;
-      fallback.getContext("2d").drawImage(video,0,0);
-      photoSource=await capturePhotoSource(track,fallback);
-      if(destroyed||epoch!==captureEpoch||!running)return abortCapture();
-      const source=photoSource.source;
-      const {width:W,height:H}=captureDimensions(source,ui.captureDimensions?.());
-      if(photoSource.still && segEnabled && segmenter?.segmentStill){
-        try{receiveMask(await segmenter.segmentStill(source,performance.now(),W/H));}
-        catch{haveMask=false;}
-      }else if(photoSource.still && segEnabled && segmenter){
-        try{segmenter.segmentForVideo(source,performance.now(),receiveMask);}
-        catch{haveMask=false;}
-      }else if(photoSource.still){haveMask=false;}
-      if(destroyed||epoch!==captureEpoch||!running)return abortCapture();
-      cap.width=W; cap.height=H;
-      // Use original still/video pixels; the small preview canvas is never exported.
-      if(isRibbonFrame() && (!segEnabled||haveMask))renderRibbons(true);
-      composite(cctx,W,H,true,source);
+      const {width:W,height:H}=nativeFrame?sourceSize(video):captureDimensions(video,ui.captureDimensions?.());
+      cap.width=W;cap.height=H;
+      if(nativeFrame)captureDisplayedFrame(cctx,W,H);
+      else{renderRibbons(true);composite(cctx,W,H,true,video);}
     }catch(error){abortCapture();throw error;}
-    finally{
-      photoSource?.close();stillProcessing=false;haveMask=false;maskHistory=null;lastSegAt=-Infinity;
-    }
+    finally{stillProcessing=false;}
     const W=cap.width,H=cap.height;
     // named cursor tags (on top of everything)
     const named=tracks.filter(t=>t.name);

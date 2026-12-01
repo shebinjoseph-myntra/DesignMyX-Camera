@@ -52,7 +52,7 @@ export async function composeCard(photo, caption = "") {
   return c;
 }
 
-export async function exportCanvas(canvas) {
-  const blob = await toBlob(canvas), url = URL.createObjectURL(blob);
+export async function exportCanvas(canvas, {type="image/jpeg",quality=.97}={}) {
+  const blob = await toBlob(canvas,type,quality), url = URL.createObjectURL(blob);
   return { blob, url, width: canvas.width, height: canvas.height, canvas };
 }

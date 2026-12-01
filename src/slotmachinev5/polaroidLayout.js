@@ -1,13 +1,12 @@
-export const CAMERA_FRAME=Object.freeze({width:1080,height:1440});
-export const CAMERA_ASPECT=CAMERA_FRAME.width/CAMERA_FRAME.height;
-export const PRINT_FORMATS=Object.freeze([{id:'portrait',label:'Portrait',ratio:'2:3',width:1440,height:2160}]);
-/** The actual photo window stays exactly 3:4; its borders produce a 2:3 print. */
-export function polaroidLayout(source){
-  // Scale once into the final photo window; never manufacture detail by enlarging a low-res crop.
-  const croppedWidth=source?Math.min(source.width,source.height*CAMERA_ASPECT):1296;
-  const width=source?Math.max(20,Math.floor(Math.min(2160,croppedWidth/.9)/20)*20):1440;
-  const height=width*1.5,pad=width*.05,photo={x:pad,y:pad,width:width*.9,height:width*1.2};
-  return {id:'portrait',width,height,pad,bottom:height-pad-photo.height,photo};
+// The cabinet window has this aspect; the camera image and exported photograph do not.
+export const CAMERA_ASPECT=3/4;
+export const PRINT_FORMATS=Object.freeze([{id:'native',label:'Device frame'}]);
+/** Frame the original camera image at 1:1 pixels; borders adapt to its native aspect. */
+export function polaroidLayout(source={width:1080,height:1440}){
+  const photoWidth=Math.max(1,Math.round(source.width)),photoHeight=Math.max(1,Math.round(source.height));
+  const pad=Math.max(1,Math.round(photoWidth/18)),bottom=Math.max(1,Math.round(photoWidth*5/18));
+  const width=photoWidth+pad*2,height=pad+photoHeight+bottom;
+  return {id:'native',width,height,pad,bottom,photo:{x:pad,y:pad,width:photoWidth,height:photoHeight}};
 }
 export function eventDateLabel(value){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return '';

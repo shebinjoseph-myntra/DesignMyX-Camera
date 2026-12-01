@@ -36,8 +36,8 @@ export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSou
       const img = await loadImage(url); alive();
       await wait(c.freezeMs);
       const rendered = c.renderPhoto ? await c.renderPhoto(img, capturedAt) : { canvas: await composeCard(cropImageToCanvas(img, c.ar), c.caption) };
-      const { canvas: renderedCanvas, ...details } = rendered;
-      const out = { ...await exportCanvas(renderedCanvas), ...details, capturedAt, source: c.renderPhoto ? img : undefined };
+      const { canvas: renderedCanvas, exportOptions, ...details } = rendered;
+      const out = { ...await exportCanvas(renderedCanvas,exportOptions), ...details, capturedAt, source: c.renderPhoto ? img : undefined };
       if (token.current !== my) { URL.revokeObjectURL(out.url); throw CANCELLED; }
       setFrozen(null);
       setPhoto(old => { if (old) URL.revokeObjectURL(old.url); return out; });

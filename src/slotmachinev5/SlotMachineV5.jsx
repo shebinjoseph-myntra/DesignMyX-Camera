@@ -25,7 +25,7 @@ import "./stage.css";
 
 // This version never writes the Current booth's or the original slot booth's settings.
 const KEY = "v5-event-mobile-settings-v1";
-const DEFAULTS = { aspect: "3:4", designRevision: 2, background: "black", placement: "floating", flash: true, printFormat: "portrait", eventDate: "2026-11-26", seconds: DEFAULT_DELAY, title: "Myntra Design Conference 2026", ribbons: true, behind: true, pattern: "orbit", stickers: true, view: "three-quarter" };
+const DEFAULTS = { aspect: "3:4", designRevision: 2, background: "black", placement: "floating", flash: true, printFormat: "native", eventDate: "2026-11-26", seconds: DEFAULT_DELAY, title: "Myntra Design Conference 2026", ribbons: true, behind: true, pattern: "orbit", stickers: true, view: "three-quarter" };
 const VIEWS = [{ id: "front", label: "Front" }, { id: "three-quarter", label: "Angle" }, { id: "side", label: "Side" }, { id: "rear", label: "Rear angle" }, { id: "back", label: "Back" }, { id: "top", label: "Top" }];
 function readSettings() {
   let value; try { value = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -35,7 +35,7 @@ function readSettings() {
     s.aspect = DEFAULTS.aspect; s.view = DEFAULTS.view; s.placement = DEFAULTS.placement; s.designRevision = DEFAULTS.designRevision;
   }
   s.placement=validPlacement(s.placement);
-  s.printFormat="portrait";
+  s.printFormat="native";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.eventDate || "")) s.eventDate = DEFAULTS.eventDate;
   if(!PATTERNS.some(pattern=>pattern.id===s.pattern))s.pattern="orbit";
   if (typeof s.flash !== "boolean") s.flash = true;
@@ -89,10 +89,9 @@ export default function SlotMachineV5() {
       if (!value.running && pending.current) {
         clearTimeout(timer.current); pending.current.reject(new Error("Camera stopped before the photo was taken.")); pending.current = null; cancelCapture.current();
       }
-    }, isAudience: () => true, lightweightAR: () => lightweightRibbonsEnabled(location.search), getEvent: () => live.current.title,
+    }, isAudience: () => true, nativeFrame: () => true, lightweightAR: () => lightweightRibbonsEnabled(location.search), getEvent: () => live.current.title,
     flashEnabled: () => live.current.flash,
     showCornerLogo: () => false,
-    captureDimensions: () => ({aspect: CAMERA_ASPECT,maxLongEdge:2592}),
     countFrom: () => { const seconds=live.current.seconds;machine.current?.startCountdown(seconds);return seconds; }, maxDpr: () => 1, fpsCap: () => 30, detectEvery: () => 2,
     captured: ({ url }) => {
       clearTimeout(timer.current);
@@ -107,7 +106,7 @@ export default function SlotMachineV5() {
 
   const renderPhoto = useCallback(async source => ({
     canvas: await composePolaroid(source, { format: s.printFormat, title: s.title, eventDate: s.eventDate }),
-    format: s.printFormat, title: s.title, eventDate: s.eventDate,
+    format: s.printFormat, title: s.title, eventDate: s.eventDate, exportOptions:{type:"image/png"},
   }), [s.printFormat, s.title, s.eventDate]);
   const flow = useCaptureFlow({
     renderPhoto,

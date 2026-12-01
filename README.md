@@ -13,24 +13,27 @@ Pushes to `main` automatically rebuild and publish this frontend through the **D
 
 ## Lightweight ribbon preview trial
 
-The default live preview reuses the rendered ribbon layers at 15 fps and masks those layers behind the person, avoiding a second read of the camera video. Camera frames and person tracking keep their previous independent schedules. The full-resolution saved-photo compositor, native model resolution and still-capture quality are unchanged.
+The default live preview reuses the rendered ribbon layers at 15 fps and masks those layers behind the person, avoiding a second read of the camera video. Camera frames and person tracking keep their previous independent schedules. Native model resolution is independent of this live-only optimization. Saved photos use the same visible ribbon layers and camera framing.
 
 For an immediate comparison, open `?ar=classic` on the camera URL. This bypasses both trial optimizations and uses the previous live ribbon path. Neither mode changes saved camera preferences. Tracking still must initialize; the camera starts first and remains usable if effects are unavailable.
 
-The pre-trial source is preserved at tag **`stable-before-lightweight-ar-e471482`** (commit `e471482`). To restore the complete pre-trial source and redeploy through Pages:
+The pre-trial source is preserved at tag **`stable-before-lightweight-ar-e471482`** (commit `e471482`). For a full restoration from a clean working tree, restore that complete snapshot and redeploy through Pages:
 
 ```sh
-git revert --no-edit lightweight-ar-trial-20261201
+git restore --source=stable-before-lightweight-ar-e471482 --staged --worktree -- .
+git commit -m "Restore saved pre-trial camera version"
 git push origin main
 ```
 
 The trial reduces scheduled ribbon redraws from 30 to 15 per second; this is a reduction in ribbon work, not a claim that the whole app runs twice as fast. Real phone performance and hair/hand edges still need device testing.
 
-## Saved-photo quality
+## Saved-photo quality and matching framing
 
-The booth requests a detailed camera stream while keeping the live canvas and tracking copies smaller for responsiveness. At the shutter it uses `ImageCapture.takePhoto()` when supported, with a timeout and an original-video-frame fallback. Still photos receive their own segmentation mask so ribbons align with the saved image. No preview screenshot is used for export.
+The browser is asked for its highest available camera-stream resolution with camera-side crop/scaling disabled where supported. Device capability maxima are used for negotiation; the app does not impose a fixed capture aspect or export-size cap. Camera permission and browser/driver capabilities still determine the actual source mode.
 
-The 3:4 photo window keeps available source detail without upscaling. The Polaroid can reach 2160 × 3240 pixels when the source supports it; lower-resolution cameras produce smaller files rather than enlarged pixels. JPEG export uses quality 0.97. Actual sensor resolution and still-capture support depend on the device/browser; this does not promise the same processing as the phone’s native camera app.
+The entire camera frame is fitted inside the pod and uses the same mirror and aspect in the frozen result. If the device frame and pod have different proportions, unused space surrounds the live image. Capture reads the same camera stream and freezes the ribbon artwork and foreground mask already displayed. It does not take a separate `ImageCapture` exposure, rerun tracking or change the ribbon projection at the shutter.
+
+The photo is placed into its Polaroid border at exactly one source pixel per output pixel, with no recrop, rescale or photo filter. Borders adapt around the source dimensions. Download uses lossless PNG. Only the live display/tracking copies are smaller for responsiveness; their reduced resolution is never used for the photograph itself. This preserves the highest stream detail exposed by the browser; it does not promise the proprietary processing or still-sensor modes of a native camera app.
 
 ## Run locally
 

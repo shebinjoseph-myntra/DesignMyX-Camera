@@ -17,7 +17,7 @@ function harness(lightweight=true){
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgentData:{mobile:true},mediaDevices:{getUserMedia:async()=>stream}}});
  const video={...element(),readyState:2,videoWidth:1280,videoHeight:720,currentTime:1,paused:true,async play(){this.paused=false;}};
  const els=Object.fromEntries(['stage','scene','overlay','ribbonCanvas','count','countNum','flash','nameEditor','nameInput','cap'].map(key=>[key,element()]));els.video=video;
- const booth=createBooth(els,{state:state=>states.push(state),status:(state,text)=>status.push(state),isAudience:()=>true,lightweightAR:()=>lightweight,getEvent:()=>"Test event",showCornerLogo:()=>false,fpsCap:()=>0,flashEnabled:()=>false,countFrom:()=>1,captureDimensions:()=>({aspect:3/4,maxLongEdge:2592}),captured:photo=>captured.push(photo)});
+ const booth=createBooth(els,{state:state=>states.push(state),status:(state,text)=>status.push(state),isAudience:()=>true,nativeFrame:()=>true,lightweightAR:()=>lightweight,getEvent:()=>"Test event",showCornerLogo:()=>false,fpsCap:()=>0,flashEnabled:()=>false,countFrom:()=>1,captured:photo=>captured.push(photo)});
  return {booth,video,states,status,frames,timers,captured,sources,get draws(){return draws;},get stops(){return stops;},get worker(){return worker;},restore(){booth.destroy();for(const [key,descriptor]of saved){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}}};
 }
 
@@ -58,32 +58,25 @@ test('cancelled permission startup cannot reopen the camera after stop',async()=
  }finally{h.restore();}
 });
 
-test('engine exports the full still image even when native exposure briefly pauses video',async()=>{
- const h=harness();let closes=0;
- const bitmap={width:3000,height:4000,close(){closes++;}};
- globalThis.ImageCapture=class{async getPhotoCapabilities(){return {};}async takePhoto(){h.video.paused=true;return new Blob(['still']);}};
- globalThis.createImageBitmap=async()=>bitmap;
- try{
-  await h.booth.start();h.booth.selectFrame('none');
-  const capture=h.booth.capture();
-  [...h.timers.values()].find(timer=>timer.delay===1000).fn();
-  await new Promise(setImmediate);
-  assert.equal(await capture,true);
-  assert.equal(h.captured[0].url,'data:image/png;1944x2592');
-  assert.ok(h.sources.includes(bitmap),'Photo compositor must draw the still, not the preview');
-  assert.equal(closes,1);assert.equal(h.states.at(-1).busy,false);
- }finally{h.restore();}
-});
-
-test('engine fallback exports the original video crop without enlargement',async()=>{
- const h=harness();globalThis.ImageCapture=undefined;
+test('capture keeps full stream dimensions and never opens a separate still-photo camera',async()=>{
+ const h=harness();let stillCalls=0;
+ globalThis.ImageCapture=class{constructor(){stillCalls++;throw new Error('Must not be used');}};
  try{
   await h.booth.start();h.booth.selectFrame('none');
   const capture=h.booth.capture();[...h.timers.values()].find(timer=>timer.delay===1000).fn();
   assert.equal(await capture,true);
-  assert.equal(h.captured[0].url,'data:image/png;540x720');
-  const frozen=h.sources.find(source=>source.width===1280&&source.height===720);
-  assert.ok(frozen,'Fallback must preserve original video pixels at shutter time');
+  assert.equal(h.captured[0].url,'data:image/png;1280x720');
+  assert.ok(h.sources.includes(h.video));assert.equal(stillCalls,0);
+  assert.equal(h.states.at(-1).busy,false);
+ }finally{h.restore();}
+});
+
+test('capture keeps a portrait source native too, without the previous fixed export cap',async()=>{
+ const h=harness();try{
+  h.video.videoWidth=3024;h.video.videoHeight=4032;
+  await h.booth.start();h.booth.selectFrame('none');
+  const capture=h.booth.capture();[...h.timers.values()].find(timer=>timer.delay===1000).fn();
+  assert.equal(await capture,true);assert.equal(h.captured[0].url,'data:image/png;3024x4032');
  }finally{h.restore();}
 });
 
