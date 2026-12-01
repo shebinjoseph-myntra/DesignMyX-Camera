@@ -1,4 +1,4 @@
-import {devicePerformance,screenStamp,screenChanged,isSlowFrame,lowerPixelRatio} from "../engine/livePerformance.js";
+import {devicePerformance,screenStamp,screenChanged,modelDrawingSize} from "../engine/livePerformance.js";
 import {screenBezel} from "../slotmachine/shared/screenBezel.js";
 import {floatingPose,validPlacement,floatingFraming} from "../slotmachine/shared/scenePreferences.js";
 import * as THREE from "three";
@@ -148,7 +148,11 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = performanceProfile.shadows; renderer.shadowMap.type = THREE.VSMShadowMap;
-  let PR = Math.min(performanceProfile.pixelRatio, window.devicePixelRatio || 1); renderer.setPixelRatio(PR); // Keep high-DPI phone edges sharp; adapt only when missing the intended frame budget.
+  // Model sharpness follows the physical screen, independently of video/AI resolution.
+  // Set physical drawing-buffer dimensions explicitly; never reduce these during capture.
+  renderer.setPixelRatio(1);
+  const gl=renderer.getContext();
+  const maxDrawingDimension=Math.min(renderer.capabilities.maxTextureSize,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -507,7 +511,7 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
 
   // ---- loop ----
   const clock = new THREE.Clock();
-  let raf = 0, last = 0, fc = 0, slow = 0, countdownMark = null;
+  let raf = 0, last = 0, fc = 0, countdownMark = null;
   function frame() {
     raf = requestAnimationFrame(frame);
     const now = clock.getElapsedTime();
@@ -515,7 +519,6 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
     const dt = Math.min(0.05, now - last); last = now;
     const count=S.cd?Math.max(1,Math.ceil(S.cd.sec-(now-S.cd.t0))):null;
     if(count!==countdownMark){countdownMark=count;onCountdown?.(count);}
-    slow = slow * 0.97 + (isSlowFrame(dt,performanceProfile) ? 1 : 0) * 0.03; if (slow > 0.6 && PR > performanceProfile.minPixelRatio) { PR = lowerPixelRatio(PR,performanceProfile); renderer.setPixelRatio(PR); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); slow = 0; }
     if (pose.cur) {
       const q = pose.to ? clamp((now - pose.t0) / pose.dur) : 1, e = q * q * q * (q * (q * 6 - 15) + 10); // smootherstep: gentle start and finish
       if (pose.to) { for (const k of ["visH", "cx", "cy", "az", "el"]) pose.cur[k] = lerp(pose.from[k], pose.to[k], e); if (q >= 1) pose.to = null; }
@@ -574,7 +577,9 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
 
   function resize() {
     const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const physical=modelDrawingSize(w,h,window.devicePixelRatio||1,maxDrawingDimension);
+    renderer.setSize(physical.width,physical.height,false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
     if (M) { if (!pose.cur || (!pose.to && pose.mode !== "back")) pose.cur = { ...idlePose() }; }
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas);

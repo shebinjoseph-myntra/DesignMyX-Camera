@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {livePerformance,screenStamp,screenChanged,isSlowFrame,lowerPixelRatio} from '../src/engine/livePerformance.js';
+import {livePerformance,screenStamp,screenChanged,modelDrawingSize} from '../src/engine/livePerformance.js';
 import {inferenceFrame} from '../src/engine/inferenceFrame.js';
 import {CAMERA_FRAME} from '../src/slotmachinev5/polaroidLayout.js';
 import {createWorkerSegmenter} from '../src/engine/segmenterWorker.js';
@@ -8,7 +8,7 @@ import {createWorkerSegmenter} from '../src/engine/segmenterWorker.js';
 test('mobile preview reduces texture traffic without reducing photo export dimensions',()=>{
  const mobile=livePerformance(true),desktop=livePerformance(false);
  assert.ok(mobile.screenWidth*mobile.screenHeight*mobile.fps<=1080*1440*60/8);
- assert.equal(mobile.shadows,false);assert.equal(mobile.pixelRatio,2);
+ assert.equal(mobile.shadows,false);
  assert.equal(mobile.previewWidth/mobile.previewHeight,CAMERA_FRAME.width/CAMERA_FRAME.height);
  assert.deepEqual(CAMERA_FRAME,{width:1080,height:1440});
  for(const profile of [mobile,desktop]){
@@ -61,13 +61,13 @@ test('slow segmentation never queues camera frames and releases a bitmap when st
  }finally{segmenter?.close();globalThis.Worker=oldWorker;globalThis.createImageBitmap=oldBitmap;}
 });
 
-test('normal mobile pacing retains high-DPI sharpness and overload never falls to CSS resolution',()=>{
- const mobile=livePerformance(true),desktop=livePerformance(false);
- for(const seconds of [1/60,1/30,.035,.04])assert.equal(isSlowFrame(seconds,mobile),false);
- assert.equal(isSlowFrame(.05,mobile),true);
- let ratio=mobile.pixelRatio;
- for(let i=0;i<20;i++)ratio=lowerPixelRatio(ratio,mobile);
- assert.equal(ratio,1.5);
- assert.equal(isSlowFrame(1/30,desktop),true);
- assert.equal(lowerPixelRatio(1,desktop),1);
+test('3D model uses native physical phone pixels independently of the smaller video preview',()=>{
+ // A 360 CSS-pixel Android display at 3x needs a 1080px model canvas.
+ assert.deepEqual(modelDrawingSize(360,696,3),{width:1080,height:2088});
+ assert.deepEqual(modelDrawingSize(393,780,2.75),{width:1081,height:2145});
+ assert.deepEqual(modelDrawingSize(780,393,2.75),{width:2145,height:1081});
+ assert.deepEqual(modelDrawingSize(360,696,1),{width:360,height:696});
+ const limited=modelDrawingSize(1024,2048,4,4096);
+ assert.deepEqual(limited,{width:2048,height:4096});
+ assert.ok(livePerformance(true).previewWidth<modelDrawingSize(360,696,3).width);
 });
