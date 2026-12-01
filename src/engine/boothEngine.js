@@ -404,11 +404,11 @@ export function createBooth(els, ui){
   // object-fit:cover rect for the video inside a W×H canvas (no stretching)
   function coverRect(W,H,source=video){ const size=sourceSize(source),vw=size.width||W, vh=size.height||H, k=Math.max(W/vw,H/vh), dw=vw*k, dh=vh*k; return {dx:(W-dw)/2,dy:(H-dh)/2,dw,dh}; }
   function drawVideoMirrored(ctx,W,H,source=video){ const r=coverRect(W,H,source); ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(source,r.dx,r.dy,r.dw,r.dh); ctx.restore(); }
-  function drawFrameDecor(ctx,W,H,hi){
+  function drawFrameDecor(ctx,W,H,hi,maskReady){
     if(activeFrame==="none") return;
     if(isRibbonFrame()){
       // If segmentation is unavailable, keep a clean camera view instead of covering a person.
-      if(segEnabled&&!maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency))return;
+      if(segEnabled&&!maskReady)return;
       const R=initRibbon3D(); if(!R) return;
       if(hi) renderLayers(W,H,true);
       if(backC.width) ctx.drawImage(backC,0,0,W,H);
@@ -448,8 +448,8 @@ export function createBooth(els, ui){
       c.beginPath(); c.ellipse(cx,cy,t.w*W*0.5,t.h*H*0.56,0,0,TAU); c.fill(); }
     c.restore();
   }
-  function drawPersonOnTop(ctx,W,H,source=video){
-    if(!segEnabled || !maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency) || activeFrame==="none") return;
+  function drawPersonOnTop(ctx,W,H,source=video,maskReady=false){
+    if(!segEnabled || !maskReady || activeFrame==="none") return;
     if(personC.width!==W||personC.height!==H){ personC.width=W; personC.height=H; }
     if(fgC.width!==W||fgC.height!==H){ fgC.width=W; fgC.height=H; }
     // 1) foreground mask at output size: model mask (slightly blurred for clean edges) + hands + faces
@@ -466,9 +466,10 @@ export function createBooth(els, ui){
   }
   function composite(ctx,W,H,hi,source=video){
     ctx.clearRect(0,0,W,H);
+    const maskReady=maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency);
     drawVideoMirrored(ctx,W,H,source);
-    drawFrameDecor(ctx,W,H,hi);
-    drawPersonOnTop(ctx,W,H,source);
+    drawFrameDecor(ctx,W,H,hi,maskReady);
+    drawPersonOnTop(ctx,W,H,source,maskReady);
     if(isRibbonFrame()) drawFrontRibbons(ctx,W,H);
     if(isRibbonFrame() && ui.showCornerLogo?.() !== false) drawDmyxLogo(ctx,W,H);
   }
