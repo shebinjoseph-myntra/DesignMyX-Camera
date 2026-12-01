@@ -1,4 +1,4 @@
-import {devicePerformance,screenStamp,screenChanged} from "../engine/livePerformance.js";
+import {devicePerformance,screenStamp,screenChanged,isSlowFrame,lowerPixelRatio} from "../engine/livePerformance.js";
 import {screenBezel} from "../slotmachine/shared/screenBezel.js";
 import {floatingPose,validPlacement,floatingFraming} from "../slotmachine/shared/scenePreferences.js";
 import * as THREE from "three";
@@ -143,12 +143,12 @@ function createProductStudio() {
 // ---- main ----------------------------------------------------------------------------------
 export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio = "white", onPress, onRest, onCountdown, onPaperRelease, onDelayChange, reduced = false } = {}) {
   const performanceProfile = devicePerformance();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !performanceProfile.mobile, alpha: false, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
   renderer.setClearColor(0xffffff, 1);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = performanceProfile.shadows; renderer.shadowMap.type = THREE.VSMShadowMap;
-  let PR = Math.min(performanceProfile.pixelRatio, window.devicePixelRatio || 1); renderer.setPixelRatio(PR); // adaptive: drops further if the machine can't hold ~50fps
+  let PR = Math.min(performanceProfile.pixelRatio, window.devicePixelRatio || 1); renderer.setPixelRatio(PR); // Keep high-DPI phone edges sharp; adapt only when missing the intended frame budget.
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -515,7 +515,7 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
     const dt = Math.min(0.05, now - last); last = now;
     const count=S.cd?Math.max(1,Math.ceil(S.cd.sec-(now-S.cd.t0))):null;
     if(count!==countdownMark){countdownMark=count;onCountdown?.(count);}
-    slow = slow * 0.97 + (dt > 0.026 ? 1 : 0) * 0.03; if (slow > 0.6 && PR > 1) { PR = Math.max(1, PR - 0.25); renderer.setPixelRatio(PR); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); slow = 0; }
+    slow = slow * 0.97 + (isSlowFrame(dt,performanceProfile) ? 1 : 0) * 0.03; if (slow > 0.6 && PR > performanceProfile.minPixelRatio) { PR = lowerPixelRatio(PR,performanceProfile); renderer.setPixelRatio(PR); renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); slow = 0; }
     if (pose.cur) {
       const q = pose.to ? clamp((now - pose.t0) / pose.dur) : 1, e = q * q * q * (q * (q * 6 - 15) + 10); // smootherstep: gentle start and finish
       if (pose.to) { for (const k of ["visH", "cx", "cy", "az", "el"]) pose.cur[k] = lerp(pose.from[k], pose.to[k], e); if (q >= 1) pose.to = null; }

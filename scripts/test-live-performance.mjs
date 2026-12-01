@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {livePerformance,screenStamp,screenChanged} from '../src/engine/livePerformance.js';
+import {livePerformance,screenStamp,screenChanged,isSlowFrame,lowerPixelRatio} from '../src/engine/livePerformance.js';
 import {inferenceFrame} from '../src/engine/inferenceFrame.js';
 import {CAMERA_FRAME} from '../src/slotmachinev5/polaroidLayout.js';
 import {createWorkerSegmenter} from '../src/engine/segmenterWorker.js';
 
 test('mobile preview reduces texture traffic without reducing photo export dimensions',()=>{
  const mobile=livePerformance(true),desktop=livePerformance(false);
- assert.ok(mobile.screenWidth*mobile.screenHeight*mobile.fps<=1080*1440*60/12);
- assert.equal(mobile.shadows,false);assert.equal(mobile.pixelRatio,1);
+ assert.ok(mobile.screenWidth*mobile.screenHeight*mobile.fps<=1080*1440*60/8);
+ assert.equal(mobile.shadows,false);assert.equal(mobile.pixelRatio,2);
  assert.equal(mobile.previewWidth/mobile.previewHeight,CAMERA_FRAME.width/CAMERA_FRAME.height);
  assert.deepEqual(CAMERA_FRAME,{width:1080,height:1440});
  for(const profile of [mobile,desktop]){
@@ -59,4 +59,15 @@ test('slow segmentation never queues camera frames and releases a bitmap when st
   segmenter.close();resolveBitmap({close(){closed++;}});await Promise.resolve();
   assert.equal(closed,1);assert.equal(worker.terminated,true);
  }finally{segmenter?.close();globalThis.Worker=oldWorker;globalThis.createImageBitmap=oldBitmap;}
+});
+
+test('normal mobile pacing retains high-DPI sharpness and overload never falls to CSS resolution',()=>{
+ const mobile=livePerformance(true),desktop=livePerformance(false);
+ for(const seconds of [1/60,1/30,.035,.04])assert.equal(isSlowFrame(seconds,mobile),false);
+ assert.equal(isSlowFrame(.05,mobile),true);
+ let ratio=mobile.pixelRatio;
+ for(let i=0;i<20;i++)ratio=lowerPixelRatio(ratio,mobile);
+ assert.equal(ratio,1.5);
+ assert.equal(isSlowFrame(1/30,desktop),true);
+ assert.equal(lowerPixelRatio(1,desktop),1);
 });
