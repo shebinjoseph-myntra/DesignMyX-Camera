@@ -2,7 +2,9 @@
 
 ## Start on this Mac
 
-Double-click **Start Laptop Server.command** in the repository folder. Alternatively:
+The server remains stopped until explicitly started. It is not an automatic login item, background upload agent or scheduled job.
+
+When you choose to start a local session, double-click **Start Laptop Server.command** in the repository folder. Alternatively:
 
 ```sh
 npm run start:laptop
@@ -14,6 +16,8 @@ On first use after cloning, install dependencies and build first:
 npm ci
 npm run build
 ```
+
+The launcher always binds to **127.0.0.1**. Other devices cannot connect directly. It deliberately ignores `HOST` overrides. The local preview and Compose port publishing also default to loopback.
 
 The Mac launcher prevents idle sleep while the server process is running. Keep the laptop plugged in, the lid open, the network connected, and the server/Terminal window open. Closing the lid or stopping the server can still interrupt service. Press Ctrl+C in the server terminal to stop.
 
@@ -54,17 +58,21 @@ Your active event data is **outside the Git checkout**, so pushing code does not
 - Moderation: http://localhost:8080/moderate
 - Event wall: http://localhost:8080/wall
 
-## Guests' phones still need an HTTPS address
+## What isolated mode can and cannot do
 
-Starting the server does not automatically publish it to the internet. Phones cannot use your laptop's `localhost` URL. Use a company-approved reachable HTTPS address/reverse proxy for this laptop, and route the complete app through it. Cloudflare is not used or required.
+Local-only mode lets the laptop operator take test photos, submit to Pending, approve/hide them and display the wall on this laptop or an attached screen. No other device can upload to this listener or read its wall.
 
-Serving the whole app from that one HTTPS address is the simplest arrangement: no separate GitHub Pages/backend connection is required. Public photo storage remains on this laptop, not GitHub or a cloud drive. Some event Wi-Fi networks block device-to-device access, so verify the actual network before distributing a QR code. HTTP on a LAN IP does not enable phone camera access.
+Guests submitting from their own phones require a reachable, IT-approved app endpoint. A public wall that updates independently of the laptop requires an approved public service or storage location for approved photos. A folder on an inaccessible laptop cannot serve an internet wall. Neither feature can be achieved merely by turning on the laptop or moving files between local folders.
 
-No tunnel, router port-forward, firewall exception, automatic login item or public hosting was installed by this laptop-storage change. The server is available while you keep it running; its photos and approvals persist after it stops.
+There is no background uploader, notification listener or deferred-upload queue. The client sends a photo only after an explicit Submit action. If it cannot reach the server, that submission fails and is not silently queued for later. When the server is stopped, it accepts no new photos. The current laptop-served camera page also cannot be freshly loaded from that stopped server.
+
+If an IT-approved architecture is later chosen, it can keep guest-facing and display services separate from the laptop. For example, the laptop could explicitly pull from an approved inbox during an activated session, then publish only approved images to an approved wall store. That requires a real approved destination and access configuration; it is not implemented or enabled by this local-only setup.
+
+No Cloudflare, alternate hosting/tunnel provider, router port-forward, firewall exception or automatic startup service is configured. Company compliance cannot be certified by the code: network/storage access and event-photo handling must be approved under your own organization's policies.
 
 ## Configuration and updates
 
-`DATA_DIR` overrides the Desktop storage location. `PORT` overrides 8080. Set these in the shell/host environment; the Node launcher does not automatically load `.env` files.
+`DATA_DIR` overrides the Desktop storage location. `PORT` overrides 8080. The laptop launcher remains loopback-only even if `HOST` is set. Set these in the shell/host environment; the Node launcher does not automatically load `.env` files.
 
 Do not run two server processes against the same storage directory. To update:
 

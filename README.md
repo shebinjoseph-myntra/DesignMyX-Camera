@@ -23,9 +23,9 @@ For frontend development, keep `npm start` running for the API and run `npm run 
 
 ## Run the event from your laptop
 
-Double-click **Start Laptop Server.command** on a Mac, or run `npm run start:laptop`. Photos are stored in **Desktop/DesignMYX Photos/Pending**, **Approved** and **Hidden**, with one folder per attendee. Moderation physically moves those folders. Existing local photos and the access code are imported on first launch, keeping the previous data as a backup.
+The app does not start automatically. When you choose to start a local session, double-click **Start Laptop Server.command** on a Mac, or run `npm run start:laptop`. The laptop launcher binds strictly to `127.0.0.1`; other devices cannot connect directly, and it ignores any `HOST` override. Photos are stored in **Desktop/DesignMYX Photos/Pending**, **Approved** and **Hidden**, with one folder per attendee. Moderation physically moves those folders. Existing local photos and the access code are imported on first launch, keeping the previous data as a backup.
 
-[Laptop setup and network requirements](docs/LAPTOP-SERVER.md). A company-approved HTTPS address is still needed for guests’ phones; starting the local server alone does not publish it online.
+[Laptop setup and network requirements](docs/LAPTOP-SERVER.md). Guest uploads and a public wall are not available in this isolated mode. Those require a separately approved network/storage design from your IT team. No tunnel or external hosting connection is configured.
 
 ## Host it
 

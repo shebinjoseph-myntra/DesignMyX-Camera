@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {createApp} from '../index.mjs';
 import {prepareLaptopStorage} from '../laptop-storage.mjs';
+import {listenLocal} from '../local-listener.mjs';
 import {wallBatch,collageSlots} from '../../src/wallLayout.js';
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=';
 const access=crypto.randomBytes(18).toString('base64url');
@@ -13,10 +14,10 @@ async function fixture(maxPhotos=250) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'v5-review-')),distDir=path.join(root,'dist'),dataDir=path.join(root,'data');
   fs.mkdirSync(distDir);fs.writeFileSync(path.join(distDir,'index.html'),'<html>V5</html>');
   let server,base;
-  const boot=async()=>{server=createApp({dataDir,distDir,maxPhotos,moderatorKey:access});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));base=`http://127.0.0.1:${server.address().port}`;};
+  const boot=async()=>{server=createApp({dataDir,distDir,maxPhotos,moderatorKey:access});await new Promise(resolve=>listenLocal(server,0,resolve));base=`http://127.0.0.1:${server.address().port}`;};
   const stop=()=>new Promise(resolve=>server.close(resolve));
   await boot();
-  return {dataDir,request:(url,options)=>fetch(base+url,options),restart:async()=>{await stop();await boot();},cleanup:async()=>{await stop();fs.rmSync(root,{recursive:true,force:true});}};
+  return {dataDir,address:()=>server.address(),request:(url,options)=>fetch(base+url,options),restart:async()=>{await stop();await boot();},cleanup:async()=>{await stop();fs.rmSync(root,{recursive:true,force:true});}};
 }
 const payload=(name='Sample attendee')=>({id:crypto.randomUUID(),token:crypto.randomUUID(),name,image,thumbnail:image});
 const post=body=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -159,4 +160,11 @@ test('first laptop launch copies existing data and access code without overwriti
     assert.equal(prepareLaptopStorage(legacy,destination),false);
     assert.equal(fs.readFileSync(path.join(destination,'.moderator-key'),'utf8'),'keep-existing-code');
   }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('laptop listener binds only to the loopback interface',async()=>{
+  const f=await fixture();
+  try{assert.equal(f.address().address,'127.0.0.1');assert.notEqual(f.address().address,'0.0.0.0');assert.equal((await f.request('/api/health')).status,200);}
+  finally{await f.cleanup();}
 });

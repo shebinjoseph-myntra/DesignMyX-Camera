@@ -9,6 +9,7 @@ Connect `shebinjoseph-myntra/DesignMyX-Camera`, branch **`main`**, to a Docker-c
 | Runtime | Dockerfile in repository root, or Node 24 LTS |
 | Install/build without Docker | `npm ci && npm run build` |
 | Start without Docker | `npm start` |
+| Bind address | Local `npm start` defaults to `127.0.0.1`; an IT-approved external deployment must deliberately set `HOST=0.0.0.0` (the container sets this internally) |
 | Application port | `PORT`, default `8080`; bind all paths to this service |
 | Health check | `GET /api/health` |
 | Persistent mount | `/data` |
@@ -64,7 +65,7 @@ For a manual Docker host, the hosting team can update its checkout and recreate 
 
 ```sh
 git pull --ff-only
-# Compose builds the new source and replaces the service, preserving its named data volume.
+# Compose builds the new source and replaces the service, preserving its named data volume. Its port is published only on 127.0.0.1 by default.
 docker compose up --build -d
 ```
 

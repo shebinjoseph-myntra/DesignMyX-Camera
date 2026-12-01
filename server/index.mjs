@@ -175,5 +175,5 @@ export function createApp({ dataDir=process.env.DATA_DIR || path.join(project,'d
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const port=Number(process.env.PORT || 8080),server=createApp();server.requestTimeout=30000;
-  server.listen(port,'0.0.0.0',()=>console.log(`V5 booth: http://localhost:${port}/ · Wall: /wall · Moderation: /moderate\nSet MODERATOR_KEY on the host, or read the generated access code in DATA_DIR/.moderator-key.`));
+  server.listen(port,process.env.HOST || '127.0.0.1',()=>console.log(`V5 booth: http://localhost:${port}/ · Wall: /wall · Moderation: /moderate\nSet MODERATOR_KEY on the host, or read the generated access code in DATA_DIR/.moderator-key.`));
 }
