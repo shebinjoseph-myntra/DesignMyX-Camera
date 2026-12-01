@@ -518,9 +518,10 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
   function frame() {
     raf = requestAnimationFrame(frame);
     const now = clock.getElapsedTime();
-    if(document.hidden || (performanceProfile.mobile && now-last<1/performanceProfile.fps-.002))return;
+    if(S.paused||document.hidden || (performanceProfile.mobile && now-last<1/performanceProfile.fps-.002))return;
     const dt = Math.min(0.05, now - last); last = now;
-    const count=S.cd?Math.max(1,Math.ceil(S.cd.sec-(now-S.cd.t0))):null;
+    if(S.cd&&performance.now()>=S.cd.deadline)S.cd=null;
+    const count=S.cd?Math.max(1,Math.ceil((S.cd.deadline-performance.now())/1000)):null;
     if(count!==countdownMark){countdownMark=count;onCountdown?.(count);}
     if (pose.cur) {
       const q = pose.to ? clamp((now - pose.t0) / pose.dur) : 1, e = q * q * q * (q * (q * 6 - 15) + 10); // smootherstep: gentle start and finish
@@ -607,7 +608,8 @@ export function createStageMachine3D(canvas, { ar = 3 / 4, studio: initialStudio
     },
     setStatus(left) { S.left = left; M?.drawBar(); },
     setSeconds(n) { S.secs = n; M?.drawPuck(); },
-    startCountdown(sec) { S.cd = { t0: clock.getElapsedTime(), sec }; flyTo(COUNTDOWN,.9); },
+    startCountdown(sec) { S.cd = sec>0?{ t0: clock.getElapsedTime(), deadline:performance.now()+sec*1000, sec }:null; if(sec>0)flyTo(COUNTDOWN,.9); },
+    setPaused(value){S.paused=value;},
     flash(enabled = true) { S.flashAt = enabled && !reduced ? clock.getElapsedTime() : -1; S.cd = null; },
     setFrozen(img) { S.frozen = img; },
     pressKey() { if (!M || S.btn !== "ready") return false; holdKey(); return true; },

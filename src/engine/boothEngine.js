@@ -1,3 +1,4 @@
+import {waitForShutter} from "./shutterClock.js";
 import {createRibbonPreviewCache,drawOccludedRibbon,drawPreviewRibbonSnapshot} from "./ribbonPreview.js";
 import {sourceSize,cameraConstraints,maximizeCameraResolution,previewDimensions,containRect} from "./photoSource.js";
 import {devicePerformance} from "./livePerformance.js";
@@ -22,7 +23,7 @@ export function createBooth(els, ui){
   const performanceProfile=devicePerformance();
   const lightweightAR=ui.lightweightAR?.()===true;
   const nativeFrame=ui.nativeFrame?.()===true;
-  let displayedRibbons=false,displayedMask=false;
+  let displayedRibbons=false,displayedMask=false,cameraFacing="user",previewPaused=false;
   const ribbonPreviewCache=createRibbonPreviewCache(15);
   const MP_VER="0.10.14";
   const WASM="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@"+MP_VER+"/wasm";
@@ -74,7 +75,7 @@ export function createBooth(els, ui){
   let nextId=1, editingId=null;
 
   // ---------- frames ----------
-  let frames=[], activeFrame="designmyx";
+  let frames=[], activeFrame=ui.ribbonsEnabled?.()===false?"none":"designmyx";
   const DMYX_GRAD=["#f6b8ff","#ff33cc","#ff2e78","#ff2424"];
   // Keyed designMYX title frame (black removed → transparent) as a ready-to-use PNG overlay.
   const DMYX_IMG="designmyx-frame.png"; // sibling file (keep next to this HTML)
@@ -382,7 +383,7 @@ export function createBooth(els, ui){
     }
     // 2) plus a soft hole around every face (covers heads that are turned/tilted or beside the chin line)
     for(const t of tracks){ if(t.missed>8) continue;
-      const cx=(1-(t.x+t.w/2))*W, cy=(t.y+t.h*0.42)*H, rx=t.w*W*0.78, ry=t.h*H*1.0;
+      const cx=(cameraFacing==="environment"?t.x+t.w/2:1-(t.x+t.w/2))*W, cy=(t.y+t.h*0.42)*H, rx=t.w*W*0.78, ry=t.h*H*1.0;
       frontCutX.save(); frontCutX.translate(cx,cy); frontCutX.scale(rx,ry);
       const g=frontCutX.createRadialGradient(0,0,0.6,0,0,1); g.addColorStop(0,"rgba(0,0,0,1)"); g.addColorStop(1,"rgba(0,0,0,0)");
       frontCutX.fillStyle=g; frontCutX.beginPath(); frontCutX.arc(0,0,1,0,TAU); frontCutX.fill(); frontCutX.restore();
@@ -414,7 +415,7 @@ export function createBooth(els, ui){
   }
   // object-fit:cover rect for the video inside a W×H canvas (no stretching)
   function coverRect(W,H,source=video){ if(nativeFrame){const size=sourceSize(source);return containRect(size.width,size.height,W,H);} const size=sourceSize(source),vw=size.width||W, vh=size.height||H, k=Math.max(W/vw,H/vh), dw=vw*k, dh=vh*k; return {dx:(W-dw)/2,dy:(H-dh)/2,dw,dh}; }
-  function drawVideoMirrored(ctx,W,H,source=video){ const r=coverRect(W,H,source); ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(source,r.dx,r.dy,r.dw,r.dh); ctx.restore(); }
+  function drawVideoMirrored(ctx,W,H,source=video){ const r=coverRect(W,H,source); ctx.save(); if(cameraFacing!=="environment"){ctx.translate(W,0); ctx.scale(-1,1);} ctx.drawImage(source,r.dx,r.dy,r.dw,r.dh); ctx.restore(); }
   function drawFrameDecor(ctx,W,H,hi,maskReady){
     if(activeFrame==="none") return;
     if(isRibbonFrame()){
@@ -439,7 +440,7 @@ export function createBooth(els, ui){
     c.save(); c.fillStyle="#fff"; c.strokeStyle="#fff"; c.lineCap="round"; c.lineJoin="round";
     for(const lm of lastHands){
       if(!lm||lm.length<21) continue;
-      const P=lm.map(p=>[(1-p.x)*W,p.y*H]);
+      const P=lm.map(p=>[(cameraFacing==="environment"?p.x:1-p.x)*W,p.y*H]);
       const palmLen=Math.hypot(P[9][0]-P[0][0],P[9][1]-P[0][1]);
       // palm
       c.beginPath(); [0,1,5,9,13,17].forEach((k,i)=>{ i?c.lineTo(P[k][0],P[k][1]):c.moveTo(P[k][0],P[k][1]); }); c.closePath(); c.fill();
@@ -455,7 +456,7 @@ export function createBooth(els, ui){
   function paintFaces(c,W,H){
     c.save(); c.fillStyle="#fff";
     for(const t of tracks){ if(t.missed>2) continue;
-      const cx=(1-(t.x+t.w/2))*W, cy=(t.y+t.h/2)*H;
+      const cx=(cameraFacing==="environment"?t.x+t.w/2:1-(t.x+t.w/2))*W, cy=(t.y+t.h/2)*H;
       c.beginPath(); c.ellipse(cx,cy,t.w*W*0.5,t.h*H*0.56,0,0,TAU); c.fill(); }
     c.restore();
   }
@@ -463,7 +464,7 @@ export function createBooth(els, ui){
     if(fgC.width!==W||fgC.height!==H){fgC.width=W;fgC.height=H;}
     // 1) foreground mask at output size: model mask (slightly blurred for clean edges) + hands + faces
     fgx.clearRect(0,0,W,H);
-    fgx.save(); fgx.translate(W,0); fgx.scale(-1,1); fgx.imageSmoothingEnabled=true; fgx.imageSmoothingQuality="high";
+    fgx.save(); if(cameraFacing!=="environment"){fgx.translate(W,0); fgx.scale(-1,1);} fgx.imageSmoothingEnabled=true; fgx.imageSmoothingQuality="high";
     // The worker supplies a soft, closed matte; do not blur the person or the camera image.
     { const r=coverRect(W,H,source); const roi=maskRegion||{x:0,y:0,width:1,height:1};fgx.drawImage(maskCanvas,r.dx+roi.x*r.dw,r.dy+roi.y*r.dh,r.dw*roi.width,r.dh*roi.height); fgx.restore();
     fgx.save(); fgx.translate(r.dx,r.dy); paintHands(fgx,r.dw,r.dh); paintFaces(fgx,r.dw,r.dh); fgx.restore(); }
@@ -482,7 +483,7 @@ export function createBooth(els, ui){
     prepareForegroundMask(W,H,source);
     // 2) person = mirrored video, cut by that mask
     pctx2.clearRect(0,0,W,H);
-    pctx2.save(); pctx2.translate(W,0); pctx2.scale(-1,1); pctx2.drawImage(source,coverRect(W,H,source).dx,coverRect(W,H,source).dy,coverRect(W,H,source).dw,coverRect(W,H,source).dh); pctx2.restore();
+    drawVideoMirrored(pctx2,W,H,source);
     pctx2.save(); pctx2.globalCompositeOperation="destination-in"; pctx2.drawImage(fgC,0,0,W,H); pctx2.restore();
     ctx.drawImage(personC,0,0,W,H);
   }
@@ -515,6 +516,7 @@ export function createBooth(els, ui){
   function selectFrame(id,preset){
     ribbonPreviewCache.invalidate();
     activeFrame=id;
+    if(running&&isRibbonFrame()&&!segmenter)void loadModel().catch(()=>{});
     if(preset){ cfg={...preset}; applyCfg(); } else if(id==="designmyx"){ applyCfg(); }
   }
   function addFrame(f){ frames.push(f); }
@@ -572,9 +574,10 @@ export function createBooth(els, ui){
     if(segInflight) return; segInflight=true;
     try{
       segmenter.setFrameAspect?.(nativeFrame?video.videoWidth/video.videoHeight:scene.width/scene.height);
+      const inferenceStream=stream;
       const accepted=segmenter.segmentForVideo(video, ts, (res)=>{
         segInflight=false;
-        receiveMask(res);
+        if(stream===inferenceStream)receiveMask(res);
       });
       if(accepted===false)segInflight=false;
     }catch(e){ segInflight=false; haveMask=false; setSeg("Segmentation call failed: "+(e&&e.message||e)); }
@@ -612,19 +615,21 @@ export function createBooth(els, ui){
   }
 
   // ---------- camera ----------
-  async function start(){
+  async function start({strict=false}={}){
     if(starting||running) return;
     const startEpoch=++startupEpoch;
     starting=true; emitState(); setFoot("","");
     if(!window.isSecureContext){ return fail("Insecure origin — camera needs http://localhost or https://."); }
     if(!navigator.mediaDevices?.getUserMedia){ return fail("No camera API in this context."); }
     let openedStream;
-    try{ openedStream=await navigator.mediaDevices.getUserMedia({video:cameraConstraints(),audio:false}); }
+    try{ openedStream=await navigator.mediaDevices.getUserMedia({video:cameraConstraints(cameraFacing,strict),audio:false}); }
     catch(err){ if(destroyed||startEpoch!==startupEpoch)return; const n=err?.name||"Error"; const m={NotAllowedError:"Permission blocked — allow the camera in the address bar and reload.",NotReadableError:"Camera busy in another app.",NotFoundError:"No camera found."}[n]; return fail(n+(m?" — "+m:"")); }
     if(destroyed||startEpoch!==startupEpoch){ openedStream.getTracks().forEach(t=>t.stop()); return; }
     await maximizeCameraResolution(openedStream.getVideoTracks()[0]);
     if(destroyed||startEpoch!==startupEpoch){openedStream.getTracks().forEach(t=>t.stop());return;}
     stream=openedStream;
+    cameraFacing=stream.getVideoTracks()[0].getSettings?.().facingMode||cameraFacing;
+    ui.cameraFacing?.(cameraFacing);segmenter?.reset?.();
     video.srcObject=stream; try{ await video.play(); }catch(e){}
     if(destroyed || startEpoch!==startupEpoch) return;
     stage.dataset.cam="on";
@@ -639,12 +644,21 @@ export function createBooth(els, ui){
       visionStartFrame=null;
       visionStartTimer=setTimeout(()=>{
         visionStartTimer=null;
-        if(!running||destroyed)return;
+        if(!running||destroyed||(ui.isAudience?.()&&!isRibbonFrame()))return;
         void loadModel().catch(()=>{
           if(!destroyed)setSeg("AR effects unavailable — camera is still ready.");
         });
       },0);
     });
+    return true;
+  }
+  async function switchCamera(){
+    if(busy||starting)return false;
+    const previous=cameraFacing,target=previous==="user"?"environment":"user";
+    if(running)stop();cameraFacing=target;
+    if(await start({strict:true}))return true;
+    cameraFacing=previous;await start();
+    setFoot("warn","That camera is unavailable. Your previous camera is active.");return false;
   }
   function stop(){
     startupEpoch++;captureEpoch++; busy=false; countEl.dataset.on="0";
@@ -655,7 +669,7 @@ export function createBooth(els, ui){
     stage.dataset.cam="off"; setStatus("idle","Camera off"); emitState();
     tracks=[]; tagEls.forEach(el=>el.remove()); tagEls.clear(); renderPeople(); hideEditor();
   }
-  function fail(msg){ starting=false; running=false; setStatus("err","Camera error"); setFoot("warn",msg); emitState(); }
+  function fail(msg){ starting=false; running=false; setStatus("err","Camera error"); setFoot("warn",msg); emitState(); return false; }
 
   // ---------- detection + tracking ----------
   function faceDetect(ts){
@@ -731,7 +745,7 @@ export function createBooth(els, ui){
   let qaStart=0,qaFrames=0,qaTimes=[],qaLast=0,qaLogged=false;
   function loop(){
     if(!running) return;
-    if(stillProcessing){rafId=requestAnimationFrame(loop);return;}
+    if(stillProcessing||previewPaused){rafId=requestAnimationFrame(loop);return;}
     const ts=performance.now();
     const cap=(ui.fpsCap&&ui.fpsCap())||0; // optional frame-rate cap (the 3D booth asks for 30)
     if(cap && ts-lastLoopT<1000/cap-3){ rafId=requestAnimationFrame(loop); return; }
@@ -746,7 +760,7 @@ export function createBooth(els, ui){
       lastVideoTime=video.currentTime;
       if(ts-lastFaceAt>=200){lastFaceAt=ts; updateTracks(faceDetect(ts)); renderPeople(); }
       // Silhouette tracking is independent of face detection and its skipped frames.
-      if(ts-lastSegAt>=(segmenter?.worker?66:120)){lastSegAt=ts;runSeg(ts);}
+      if(isRibbonFrame()&&ts-lastSegAt>=(segmenter?.worker?66:120)){lastSegAt=ts;runSeg(ts);}
     }
     renderRibbons();
     if(!scene.width) sizeScene();
@@ -810,12 +824,13 @@ export function createBooth(els, ui){
     busy=true; emitState(); hideEditor();
     try{ if(!ui.isAudience?.() && document.fonts?.ready) await document.fonts.ready; }catch(e){}
     if(!stillLive()) return abortCapture();
-    const from=(ui.countFrom&&ui.countFrom())||COUNT_FROM;
-    for(let n=from;n>=1;n--){
-      if(!stillLive()) return abortCapture();
-      countNum.textContent=n; countEl.dataset.on="1"; countNum.style.animation="none"; void countNum.offsetWidth; countNum.style.animation=""; await wait(TICK_MS);
-    }
-    if(!stillLive()) return abortCapture();
+    const from=ui.countFrom?.()??COUNT_FROM;
+    const ready=await waitForShutter({seconds:from,isActive:stillLive,onTick:n=>{
+      countNum.textContent=n;countEl.dataset.on=n>0?"1":"0";
+      ui.countdown?.(n);
+    }});
+    if(!ready||!stillLive())return abortCapture();
+    ui.shutter?.();
     countEl.dataset.on="0";
     if(ui.flashEnabled?.() !== false){ flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); }
 
@@ -825,8 +840,7 @@ export function createBooth(els, ui){
       cap.width=W;cap.height=H;
       if(nativeFrame)captureDisplayedFrame(cctx,W,H);
       else{renderRibbons(true);composite(cctx,W,H,true,video);}
-    }catch(error){abortCapture();throw error;}
-    finally{stillProcessing=false;}
+    }catch(error){stillProcessing=false;abortCapture();throw error;}
     const W=cap.width,H=cap.height;
     // named cursor tags (on top of everything)
     const named=tracks.filter(t=>t.name);
@@ -834,10 +848,19 @@ export function createBooth(els, ui){
     // event badge (always)
     if(!ui.isAudience()) drawBadge(cctx,W,H); // audience: the event lives on the polaroid caption instead
 
-    const url=cap.toDataURL("image/png");
     const label = named.map(t=>t.name).join(", ") || (ui.getEvent()||"attendee");
+    if(ui.directCaptureSource?.()){
+      stillProcessing=false;busy=false;emitState();
+      ui.captured?.({source:cap,label,width:W,height:H});return true;
+    }
+    let blob;
+    try{blob=await new Promise((resolve,reject)=>cap.toBlob(value=>value?resolve(value):reject(new Error("Photo encoding failed")),"image/png"));}
+    catch(error){abortCapture();throw error;}
+    finally{stillProcessing=false;}
+    if(!stillLive())return abortCapture();
+    const url=URL.createObjectURL(blob);
     busy=false; emitState();
-    ui.captured&&ui.captured({url,label});
+    ui.captured&&ui.captured({url,label,width:W,height:H});
     return true;
   }
 
@@ -901,7 +924,7 @@ export function createBooth(els, ui){
     try{ R3D&&R3D.renderer.dispose(); }catch(e){}
     try{segmenter?.close();detector?.close();handLandmarker?.close();}catch(e){}
   }
-  return { start, stop, capture:doCapture, _debugFront:n=>{ frontN=n; frontTarget=n; }, _debugFace:b=>{ tracks=[{id:99,name:"",color:"#fff",missed:0,...b}]; }, selectFrame, addFrame, removeFrame, setCfg, setBehind, relayout, destroy,
+  return { start, stop, switchCamera, setPreviewPaused:value=>{previewPaused=value;}, capture:doCapture, _debugFront:n=>{ frontN=n; frontTarget=n; }, _debugFace:b=>{ tracks=[{id:99,name:"",color:"#fff",missed:0,...b}]; }, selectFrame, addFrame, removeFrame, setCfg, setBehind, relayout, destroy,
            editPerson:(id)=>{ const t=tracks.find(x=>x.id===id); if(t) openEditor(t); },
            getCfg:()=>({...cfg}), getGrads:()=>GRADS };
 }

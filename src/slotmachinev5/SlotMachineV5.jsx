@@ -1,10 +1,11 @@
+import {TIMER_OPTIONS} from "../slotmachine/shared/scenePreferences.js";
+import {loadCaptionFont} from "../slotmachine/shared/polaroidCaption.js";
 import {lightweightRibbonsEnabled} from "../engine/ribbonPreview.js";
 import {devicePerformance} from "../engine/livePerformance.js";
 import {validTimer,validPlacement} from "../slotmachine/shared/scenePreferences.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ARStage from "../slotbooth/ARStage.jsx";
-import { composePolaroid } from "./polaroid.js";
 import { CAMERA_ASPECT } from "./polaroidLayout.js";
 import MemoryPreview from "./MemoryPreview.jsx";
 import AttendeeWall from "../slotmachine/AttendeeWall.jsx";
@@ -25,7 +26,7 @@ import "./stage.css";
 
 // This version never writes the Current booth's or the original slot booth's settings.
 const KEY = "v5-event-mobile-settings-v1";
-const DEFAULTS = { aspect: "3:4", designRevision: 2, background: "black", placement: "floating", flash: true, printFormat: "native", eventDate: "2026-11-26", seconds: DEFAULT_DELAY, title: "Myntra Design Conference 2026", ribbons: true, behind: true, pattern: "orbit", stickers: true, view: "three-quarter" };
+const DEFAULTS = { aspect: "3:4", designRevision: 2, background: "black", placement: "floating", flash: true, printFormat: "native", eventDate: "2026-11-26", seconds: DEFAULT_DELAY, title: "Take a moment", ribbons: false, behind: true, pattern: "orbit", stickers: true, view: "three-quarter" };
 const VIEWS = [{ id: "front", label: "Front" }, { id: "three-quarter", label: "Angle" }, { id: "side", label: "Side" }, { id: "rear", label: "Rear angle" }, { id: "back", label: "Back" }, { id: "top", label: "Top" }];
 function readSettings() {
   let value; try { value = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -34,6 +35,7 @@ function readSettings() {
   if (value?.designRevision !== DEFAULTS.designRevision) {
     s.aspect = DEFAULTS.aspect; s.view = DEFAULTS.view; s.placement = DEFAULTS.placement; s.designRevision = DEFAULTS.designRevision;
   }
+  if(value?.momentRevision!==1){s.title="Take a moment";s.ribbons=false;s.momentRevision=1;}
   s.placement=validPlacement(s.placement);
   s.printFormat="native";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.eventDate || "")) s.eventDate = DEFAULTS.eventDate;
@@ -55,6 +57,7 @@ export default function SlotMachineV5() {
     return next;
   }), []);
   const [cam, setCam] = useState({ running: false, busy: false, starting: false });
+  const [facing,setFacing]=useState("user"),[cameraNotice,setCameraNotice]=useState("");
   const [status, setStatus] = useState("Camera off");
   const [cameraReady, setCameraReady] = useState(false);
   const cameraState = useRef(cam), cancelCapture = useRef(() => {});
@@ -75,7 +78,6 @@ export default function SlotMachineV5() {
   const [paperReleased, setPaperReleased] = useState(false);
   const [sceneCount, setSceneCount] = useState(DEFAULT_DELAY);
   const [returning, setReturning] = useState(false);
-  const [from, setFrom] = useState(undefined);
   const canvas = useRef(null), stage = useRef(null), machine = useRef(null), api = useRef(null);
   const pending = useRef(null), action = useRef(() => {}), live = useRef(s), timer = useRef(null), attachFrame = useRef(0);
   live.current = s;
@@ -89,13 +91,13 @@ export default function SlotMachineV5() {
       if (!value.running && pending.current) {
         clearTimeout(timer.current); pending.current.reject(new Error("Camera stopped before the photo was taken.")); pending.current = null; cancelCapture.current();
       }
-    }, isAudience: () => true, nativeFrame: () => true, lightweightAR: () => lightweightRibbonsEnabled(location.search), getEvent: () => live.current.title,
+    }, isAudience: () => true, ribbonsEnabled:()=>live.current.ribbons, directCaptureSource:()=>true, cameraFacing:value=>setFacing(value), shutter:()=>{setSceneCount(0);machine.current?.flash(live.current.flash);}, countdown:value=>setSceneCount(value), nativeFrame: () => true, lightweightAR: () => lightweightRibbonsEnabled(location.search), getEvent: () => live.current.title,
     flashEnabled: () => live.current.flash,
     showCornerLogo: () => false,
     countFrom: () => { const seconds=live.current.seconds;machine.current?.startCountdown(seconds);return seconds; }, maxDpr: () => 1, fpsCap: () => 30, detectEvery: () => 2,
-    captured: ({ url }) => {
+    captured: ({ url,source,width,height }) => {
       clearTimeout(timer.current);
-      if (cameraState.current.running && !cameraState.current.starting) pending.current?.resolve(url);
+      if (cameraState.current.running && !cameraState.current.starting) pending.current?.resolve(source?{source,width,height}:url);
       else pending.current?.reject(new Error("Turn on the camera before taking a photo."));
       pending.current = null;
     },
@@ -104,12 +106,7 @@ export default function SlotMachineV5() {
     },
   }), []);
 
-  const renderPhoto = useCallback(async source => ({
-    canvas: await composePolaroid(source, { format: s.printFormat, title: s.title, eventDate: s.eventDate }),
-    format: s.printFormat, title: s.title, eventDate: s.eventDate, exportOptions:{type:"image/png"},
-  }), [s.printFormat, s.title, s.eventDate]);
   const flow = useCaptureFlow({
-    renderPhoto,
     capture: () => new Promise((resolve, reject) => {
       if (!canCaptureVideo(stage.current?.querySelector("video"), cameraState.current) || !api.current) {
         reject(new Error("Turn on the camera before taking a photo.")); return;
@@ -123,12 +120,15 @@ export default function SlotMachineV5() {
         }).catch(reason => { clearTimeout(timer.current); pending.current?.reject(reason); pending.current = null; });
       } catch (reason) { clearTimeout(timer.current); pending.current = null; reject(reason); }
     }),
-    ar, seconds: s.seconds, caption: s.title, printMs: reduced ? 900 : PRINT_MOTION.printMs, freezeMs: reduced ? 100 : PRINT_MOTION.freezeMs,
+    directReview:true, ar, seconds: s.seconds, caption: s.title, printMs: reduced ? 900 : PRINT_MOTION.printMs, freezeMs: reduced ? 100 : PRINT_MOTION.freezeMs,
   });
   cancelCapture.current = () => { setReturning(true); flow.cancel(); };
-  const finishPhoto = useCallback(() => { setReturning(true); flow.finish(); }, [flow.finish]);
+  const finishPhoto = useCallback(() => { setReturning(false); flow.finish(); }, [flow.finish]);
   const busy = cam.busy || flow.busy || returning;
   const done = flow.flow.state === "done" && flow.photo;
+  const switchCamera=useCallback(async()=>{if(busy||cam.starting)return;setCameraNotice("");if(await api.current?.switchCamera()===false)setCameraNotice("Couldn’t switch cameras. Please try again.");},[busy,cam.starting]);
+  useEffect(()=>{void loadCaptionFont();},[]);
+  useEffect(()=>{api.current?.setPreviewPaused?.(!!done);machine.current?.setPaused?.(!!done);},[done]);
   const start = useCallback(() => { if (api.current) api.current.start(); else setStatus("Camera is loading. Please try again in a moment."); }, []);
   const take = useCallback(() => {
     if (wallOpen || busy || cam.starting || done || !canCaptureVideo(stage.current?.querySelector("video"), cameraState.current)) return false;
@@ -142,7 +142,7 @@ export default function SlotMachineV5() {
   useEffect(() => {
     let m;
     try {
-      m = createStageMachine3D(canvas.current, { ar, studio: s.background, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, onDelayChange: seconds=>set({seconds}), onPaperRelease: () => setPaperReleased(true), onCountdown: value => setSceneCount(value ?? live.current.seconds), onRest: () => setReturning(false), onPress: () => action.current() });
+      m = createStageMachine3D(canvas.current, { ar, studio: s.background, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, onDelayChange: seconds=>set({seconds}), onPaperRelease: () => setPaperReleased(true), onCountdown: value => {if(value!==null)setSceneCount(value);}, onRest: () => setReturning(false), onPress: () => action.current() });
       machine.current = m;
     } catch (e) {
       console.error("Slot machine renderer:", e);
@@ -194,20 +194,20 @@ export default function SlotMachineV5() {
   useEffect(() => { api.current?.selectFrame?.(s.ribbons ? "designmyx" : "none"); }, [s.ribbons, cam.running]);
   useEffect(() => { api.current?.setBehind?.(s.behind); }, [s.behind, cam.running]);
   useEffect(() => {
-    machine.current?.setButton(busy || cam.starting || done ? "busy" : !cam.running || cameraReady ? "ready" : "disabled", flow.flow.state === "countdown" ? "SMILE!" : flow.flow.state === "capturing" ? "GOT IT!" : flow.flow.state === "developing" ? "PRINTING" : cameraReady ? "TAKE PHOTO" : cam.starting || cam.running ? "CAMERA LOADING" : "START CAMERA");
-  }, [busy, cam.starting, cam.running, cameraReady, done, flow.flow.state]);
+    machine.current?.setButton(busy || cam.starting || done ? "busy" : !cam.running || cameraReady ? "ready" : "disabled", flow.flow.state === "countdown" ? sceneCount>0?"SMILE!":"GOT IT" : flow.flow.state === "capturing" ? "GOT IT!" : flow.flow.state === "developing" ? "PRINTING" : cameraReady ? "TAKE PHOTO" : cam.starting || cam.running ? "CAMERA LOADING" : "START CAMERA");
+  }, [busy, cam.starting, cam.running, cameraReady, done, flow.flow.state,sceneCount]);
   useEffect(() => {
     const m = machine.current;
+    if(done)return;
     if (!flow.frozen) { m?.setFrozen(flow.photo?.source || null); return; }
     let active = true;
     loadImage(flow.frozen).then(img => { if (active) { m?.setFrozen(img); m?.flash(live.current.flash); m?.dollyBack(); } }).catch(() => {});
     return () => { active = false; };
-  }, [flow.frozen, flow.photo]);
+  }, [flow.frozen, flow.photo,done]);
   useEffect(() => {
     if (flow.flow.state === "developing" && flow.photo) { machine.current?.showPrint(flow.photo.canvas); }
     else if (flow.flow.state === "idle") { setPaperReleased(false); machine.current?.reset(); }
   }, [flow.flow.state, flow.photo]);
-  useEffect(() => { if (done) setFrom(machine.current?.getCardRect() ?? null); else setFrom(undefined); }, [done]);
   const onReady = useCallback(value => { api.current = value; }, []);
 
 
@@ -227,18 +227,20 @@ export default function SlotMachineV5() {
   return (
     <>
     <main data-placement={s.placement} className="spb sm3 smv5" style={{ "--ar": ar }} data-state={flow.flow.state} data-studio={s.background}>
-      <header className="v5-heading" hidden={!!done || paperReleased}><p>{s.title}</p><h1>{returning ? "Ready for another." : flow.flow.state === "developing" ? "Your photo is printing." : flow.flow.state === "countdown" ? String(sceneCount).padStart(2,"0") : "Take a moment."}</h1><span>{flow.busy ? "Hold that pose. We’re making a memory." : "A little moment. A print to keep."}</span></header>
+      <header className="v5-heading" hidden={!!done || paperReleased}><p>{s.title}</p><h1>{returning ? "Ready for another." : flow.flow.state === "developing" ? "Your photo is printing." : flow.flow.state === "countdown" ? sceneCount>0?String(sceneCount).padStart(2,"0"):"Got it." : "Take a moment."}</h1><span>{flow.busy ? "Hold that pose. We’re making a memory." : "A little moment. A print to keep."}</span></header>
+      {!done&&<div className="moment-camera-tools"><select aria-label="Shutter delay" value={s.seconds} disabled={busy||cam.starting} onChange={event=>set({seconds:Number(event.target.value)})}>{TIMER_OPTIONS.map(seconds=><option key={seconds} value={seconds}>{seconds===0?'No delay':`${seconds}s timer`}</option>)}</select><button type="button" onClick={switchCamera} disabled={busy||cam.starting} aria-label={facing==='user'?'Switch to back camera':'Switch to front camera'} title={facing==='user'?'Switch to back camera':'Switch to front camera'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M7 6 9 3h6l2 3h3v14H4V6h3Z"/><path d="M8 10a5 5 0 0 1 8 0m0 6a5 5 0 0 1-8 0M8 7v3h3m5 9v-3h-3"/></svg></button></div>}
+      {cameraNotice&&!done&&<p role="status" className="moment-camera-notice">{cameraNotice}</p>}
       <canvas ref={canvas} className="spb-canvas sm3-canvas" aria-label="Slot Machine V5: tall portrait camera with a neon display and compact delay selector with podium or floating placement" />
       {error && <div className="sm3-error" role="alert">{error}</div>}
       <div ref={stage} className="spb-hidden-stage" style={{ width: performanceProfile.previewWidth, height: performanceProfile.previewHeight }} aria-hidden="true"><ARStage ui={ui} onReady={onReady} /></div>
 
       <footer className="sm3-dock" hidden={!!done}>
-        <div className="sm3-status"><span className={"sm3-dot" + (cam.running ? " is-live" : "")} /><div><b>{returning ? "Returning to position…" : flow.busy ? "Making a memory…" : cam.starting ? "Starting your camera…" : cameraReady ? "You’re in the picture" : cam.running ? "Waiting for your camera…" : "Ready when you are"}</b><span>{returning ? "Ready for another in a moment" : flow.busy ? "Feeding your print through the rollers" : cam.starting || (cam.running && !cameraReady) ? "Please wait for the live preview" : cameraReady ? `${s.seconds}-second delay · tap the yellow shutter` : status === "Camera off" ? "Press the yellow shutter to start the camera" : status}</span></div></div>
+        <div className="sm3-status"><span className={"sm3-dot" + (cam.running ? " is-live" : "")} /><div><b>{returning ? "Returning to position…" : flow.busy ? "Making a memory…" : cam.starting ? "Starting your camera…" : cameraReady ? "You’re in the picture" : cam.running ? "Waiting for your camera…" : "Ready when you are"}</b><span>{returning ? "Ready for another in a moment" : flow.busy ? "Feeding your print through the rollers" : cam.starting || (cam.running && !cameraReady) ? "Please wait for the live preview" : cameraReady ? s.seconds===0?"No delay · tap the yellow shutter":`${s.seconds}-second delay · tap the yellow shutter` : status === "Camera off" ? "Press the yellow shutter to start the camera" : status}</span></div></div>
         <button type="button" className="spb-sr" onClick={()=>action.current()} disabled={busy || cam.starting || !!error || (cam.running && !cameraReady)}>{cameraReady ? "Take photo using machine shutter" : "Start camera using machine shutter"}</button>
       </footer>
       <div className="spb-sr" aria-live="polite">{busy ? "Taking photo" : ""}{done ? "Photo captured" : ""}</div>
 
-      {done && from !== undefined && <MemoryPreview photo={flow.photo} title={s.title} fromRect={from} onShown={() => machine.current?.presentPhoto()} onDone={finishPhoto} obscured={wallOpen} onAddToWall={saveToWall} onRemoveFromWall={removeFromWall} onViewWall={() => setWallOpen(true)} />}
+      {done && <MemoryPreview photo={flow.photo} onDone={finishPhoto} />}
       {wallOpen && <AttendeeWall onClose={closeWall} />}
     </main>
     {new URLSearchParams(location.search).get("admin") === "1" && createPortal(<div className="v5-operator-console">

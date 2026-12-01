@@ -52,3 +52,5 @@ body:has(.smv5 .attendee-wall) .v5-operator-console{display:none}
 .smv5 .sm3-dock{bottom:4%;pointer-events:none}
 .smv5[data-placement="floating"] .sm3-status b{color:var(--studio-ink)}
 .smv5[data-placement="floating"] .sm3-status div>span{color:var(--studio-muted,var(--studio-ink));opacity:.75}
+.moment-camera-tools{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:12;display:flex;gap:8px;align-items:center}.moment-camera-tools select,.moment-camera-tools button{height:42px;border:1px solid #ffffff30;background:#211521e8;color:#fceef8;border-radius:12px;font:500 12px Geist,sans-serif;box-shadow:0 4px 16px #0002}.moment-camera-tools select{padding:0 10px;max-width:112px;color-scheme:dark}.moment-camera-tools button{width:44px;display:grid;place-items:center;cursor:pointer}.moment-camera-tools svg{width:25px;height:25px}.moment-camera-tools :disabled{opacity:.5}.smv5 .v5-heading{top:10%}
+.moment-camera-notice{position:absolute;z-index:13;top:64px;right:14px;left:14px;padding:10px 12px;border-radius:10px;background:#291825f2;color:#ffd5e9;font:400 12px/1.4 Geist,sans-serif;text-align:center}

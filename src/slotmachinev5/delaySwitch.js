@@ -28,7 +28,7 @@ export function createDelaySwitch({add,parent,shape,x,y,z}){
  title.ctx.fillText('SHUTTER',4,69);title.ctx.fillText('DELAY',4,175);title.texture.needsUpdate=true;
  const readout=labelPlane(.18,.12,x+.365,y);
  const hit=add(new THREE.PlaneGeometry(1.12,.22),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),x-.06,y,z+.09,parent);hit.name='shutter-delay-control-hit-target';
- let last=0,pressed=false;
+ let last=null,pressed=false;
  return {hit,setPressed(value){pressed=value;},update(value,dt,reduced){
   const seconds=validDelay(value),target=trackX-travel/2+travel*DELAYS.indexOf(seconds)/(DELAYS.length-1),ease=reduced?1:1-Math.exp(-dt*24);
   thumb.position.x+=(target-thumb.position.x)*ease;

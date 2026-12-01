@@ -1,15 +1,24 @@
 # DesignMyX Camera
 
-A mobile V5 photo booth and live, moderated event wall for designMYX. Guests capture a Polaroid, optionally download it, and submit their name/photo for approval. Only approved photos appear on the wall.
+A floating mobile camera for capturing moments, writing a personal caption and downloading a Polaroid. The repository also includes the separate event-wall/backend tools. The current guest flow is caption, download and done.
 
 ## Live frontend preview on GitHub Pages
 
 - Camera: https://shebinjoseph-myntra.github.io/DesignMyX-Camera/
 - Sample wall: https://shebinjoseph-myntra.github.io/DesignMyX-Camera/?view=wall
 
-This public Pages edition supports camera capture and local photo download, plus both wall layouts using labelled vector sample cards. It does not upload photos, connect to the laptop, access Drive, provide moderation or share real submissions across devices. Existing attendee photos and access codes are not included. The Node backend remains available separately when explicitly started locally.
+This public Pages edition supports camera capture, editable personal captions and lossless photo download, plus both wall layouts using labelled vector sample cards. It does not upload photos, connect to the laptop, access Drive, provide moderation or share real submissions across devices. Existing attendee photos and access codes are not included. The Node backend remains available separately when explicitly started locally.
 
 Pushes to `main` automatically rebuild and publish this frontend through the **Deploy GitHub Pages** workflow. `npm run build:pages` builds this edition to ignored `pages-dist/`; `npm run build` still builds the separate Node-backed edition to `dist/`. Query-based wall URLs work without a server route or GitHub Pages SPA redirect.
+
+## Moments camera
+
+- Choose **No delay**, 1, 2, 3, 4, 5 or 10 seconds in the top-right timer or the machine selector.
+- Use the top-right camera icon to switch front/back cameras. A missing rear camera restores the working front camera. Front preview/export are mirrored; rear preview/export are not.
+- Capture opens the caption editor directly. Type a thought or your name; the Polaroid preview and download use the same display font and words. Download creates a full-resolution PNG; Done returns to the camera.
+- The result screen has no attendee submission form or storage notice. AR is optional and defaults off in this moments version; enable it in operator settings if needed.
+
+Countdowns use an absolute deadline, so delayed callbacks do not add seconds. The native captured canvas goes straight into review: no PNG serialization, font wait or print animation is on the capture-to-review path. Encoding happens only on Download. Camera compositing and the 3D scene pause while the editor is open.
 
 ## Lightweight ribbon preview trial
 
@@ -33,7 +42,7 @@ The browser is asked for its highest available camera-stream resolution with cam
 
 The entire camera frame is fitted inside the pod and uses the same mirror and aspect in the frozen result. If the device frame and pod have different proportions, unused space surrounds the live image. Capture reads the same camera stream and freezes the ribbon artwork and foreground mask already displayed. It does not take a separate `ImageCapture` exposure, rerun tracking or change the ribbon projection at the shutter.
 
-The photo is placed into its Polaroid border at exactly one source pixel per output pixel, with no recrop, rescale or photo filter. Borders adapt around the source dimensions. Download uses lossless PNG. Only the live display/tracking copies are smaller for responsiveness; their reduced resolution is never used for the photograph itself. This preserves the highest stream detail exposed by the browser; it does not promise the proprietary processing or still-sensor modes of a native camera app.
+The photo is placed into its Polaroid border at exactly one source pixel per output pixel, with no recrop, rescale or photo filter. Borders adapt around the source dimensions. Download uses lossless PNG and changes only the caption area outside the photograph. Only the live display/tracking copies are smaller for responsiveness; their reduced resolution is never used for the photograph itself. This preserves the highest stream detail exposed by the browser; it does not promise the proprietary processing or still-sensor modes of a native camera app.
 
 ## Run locally
 

@@ -1,4 +1,4 @@
-export const TIMER_OPTIONS = Object.freeze([2, 3, 4, 5, 10]);
+export const TIMER_OPTIONS = Object.freeze([0, 1, 2, 3, 4, 5, 10]);
 export const validTimer = (value, fallback = 3) => TIMER_OPTIONS.includes(value) ? value : fallback;
 export const validPlacement = value => value === 'floating' ? 'floating' : 'podium';
 export function floatingPose(time, reduced = false) {

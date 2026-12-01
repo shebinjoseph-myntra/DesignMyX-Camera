@@ -10,7 +10,7 @@ export function createNeonTimer({reduced=false}={}){
   }
   const shade=x.createLinearGradient(0,285,0,384);shade.addColorStop(0,'#140c1200');shade.addColorStop(.4,'#140c12f5');x.fillStyle=shade;x.fillRect(0,285,384,99);
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f7c5e3';x.font='500 34px ui-monospace,monospace';
-  const text=state.mode==='countdown'?'HOLD STILL':state.mode==='printing'?'PRINTING':state.mode==='printed'?'PRINT READY':`${state.seconds}s DELAY`;
+  const text=state.mode==='countdown'?'HOLD STILL':state.mode==='printing'?'PRINTING':state.mode==='printed'?'PRINT READY':state.seconds===0?'NO DELAY':`${state.seconds}s DELAY`;
   x.fillText(text,192,348);
  }};
 }

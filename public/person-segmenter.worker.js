@@ -19,6 +19,7 @@ self.onmessage=async({data})=>{
    }
    throw lastError;
   }catch(error){self.postMessage({type:'error',message:String(error?.message||error)});}
+ }else if(data.type==='reset'){history=null;lastRegion='';
  }else if(data.type==='frame'){
   try{
    segmenter.segmentForVideo(data.frame,data.time,result=>{

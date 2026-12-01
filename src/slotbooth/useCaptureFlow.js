@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { flowReducer, initialFlow } from "./logic.js";
 import { composeCard, cropImageToCanvas, exportCanvas, loadImage } from "./capture.js";
 
@@ -8,16 +8,18 @@ const CANCELLED = Symbol("cancelled");
  * idle → countdown (the AR engine counts down + flashes) → freeze → print (developing) → done.
  * `capture()` must resolve with the AR frame as an image URL.
  */
-export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSound, renderPhoto, printMs = 4600, freezeMs = 1000 }) {
+export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSound, renderPhoto, directReview=false, printMs = 4600, freezeMs = 1000 }) {
   const [flow, dispatch] = useReducer(flowReducer, initialFlow);
   const [frozen, setFrozen] = useState(null);
   const [photo, setPhoto] = useState(null);
-  const token = useRef(0), live = useRef(false);
-  const cfg = useRef({}); cfg.current = { capture, ar, seconds, caption, onCapture, onSound, renderPhoto, freezeMs };
+  const token = useRef(0), live = useRef(false), sourceUrls=useRef(new Set());
+  const releaseSources=()=>{sourceUrls.current.forEach(URL.revokeObjectURL);sourceUrls.current.clear();};
+  useEffect(()=>()=>releaseSources(),[]);
+  const cfg = useRef({}); cfg.current = { capture, ar, seconds, caption, onCapture, onSound, renderPhoto, freezeMs, directReview };
 
   const busy = flow.state !== "idle" && flow.state !== "done";
 
-  const cancel = useCallback(() => { token.current++; live.current = false; dispatch({ type: "CANCEL" }); setFrozen(null); }, []);
+  const cancel = useCallback(() => { token.current++; live.current = false; dispatch({ type: "CANCEL" }); setFrozen(null); releaseSources(); }, []);
 
   const run = useCallback(async () => {
     if (live.current) return;
@@ -29,18 +31,30 @@ export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSou
     try {
       dispatch({ type: "START" });
       dispatch({ type: "TICK", count: c.seconds }); c.onSound?.("tick");
-      const url = await c.capture(); alive();
+      const captured = await c.capture();
+      if(c.directReview&&captured?.source){
+        alive();dispatch({type:'CAPTURE'});c.onSound?.('shutter');
+        setPhoto({source:captured.source,width:captured.width,height:captured.height,capturedAt:Date.now()});
+        dispatch({type:'CAPTURED'});dispatch({type:'DONE'});return;
+      }
+      const url=captured;
+      if(url.startsWith('blob:'))sourceUrls.current.add(url);
+      alive();
       dispatch({ type: "CAPTURE" }); c.onSound?.("shutter");
-      setFrozen(url);
+      if(!c.directReview)setFrozen(url);
       const capturedAt = Date.now();
       const img = await loadImage(url); alive();
+      if(c.directReview){
+        setFrozen(null);setPhoto({source:img,url,width:img.naturalWidth,height:img.naturalHeight,capturedAt});
+        dispatch({type:'CAPTURED'});dispatch({type:'DONE'});return;
+      }
       await wait(c.freezeMs);
       const rendered = c.renderPhoto ? await c.renderPhoto(img, capturedAt) : { canvas: await composeCard(cropImageToCanvas(img, c.ar), c.caption) };
       const { canvas: renderedCanvas, exportOptions, ...details } = rendered;
       const out = { ...await exportCanvas(renderedCanvas,exportOptions), ...details, capturedAt, source: c.renderPhoto ? img : undefined };
       if (token.current !== my) { URL.revokeObjectURL(out.url); throw CANCELLED; }
       setFrozen(null);
-      setPhoto(old => { if (old) URL.revokeObjectURL(old.url); return out; });
+      setPhoto(old => { if (old?.url) URL.revokeObjectURL(old.url); return out; });
       dispatch({ type: "CAPTURED" }); c.onSound?.("print");
       c.onCapture?.(out);
       await wait(printMs);
@@ -53,7 +67,8 @@ export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSou
   const finish = useCallback(() => {
     live.current = false; token.current++;
     dispatch({ type: "RESET" });
-    setPhoto(old => { if (old) URL.revokeObjectURL(old.url); return null; });
+    setPhoto(old => { if (old?.url) URL.revokeObjectURL(old.url); return null; });
+    releaseSources();
   }, []);
   return { flow, busy, frozen, photo, run, cancel, finish };
 }

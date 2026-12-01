@@ -18,6 +18,7 @@ export function createWorkerSegmenter({wasm,models,inferenceEdge=512}){
     clearTimeout(timeout);ready=true;
     resolve({kind:data.kind,delegate:data.delegate,worker:true,
      setFrameAspect(value){aspect=value;},
+     reset(){worker.postMessage({type:"reset"});},
      segmentForVideo(video,time,callback){
       if(closed||pending)return;
       pending=callback;

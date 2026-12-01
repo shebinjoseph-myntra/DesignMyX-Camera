@@ -1,7 +1,7 @@
 export const sourceSize=source=>({width:source.videoWidth||source.naturalWidth||source.width,height:source.videoHeight||source.naturalHeight||source.height});
 /** Ideals select the camera's best available mode without fixing an aspect ratio or requiring a size. */
-export function cameraConstraints(){
- return {facingMode:'user',width:{ideal:8192},height:{ideal:8192},resizeMode:{ideal:'none'},frameRate:{ideal:30}};
+export function cameraConstraints(facing="user",strict=false){
+ return {facingMode:strict?{exact:facing}:facing,width:{ideal:8192},height:{ideal:8192},resizeMode:{ideal:'none'},frameRate:{ideal:30}};
 }
 /** Camera capability limits, not app export limits; keep the working mode if negotiation fails. */
 export async function maximizeCameraResolution(track){
