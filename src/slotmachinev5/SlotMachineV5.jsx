@@ -1,3 +1,4 @@
+import {lightweightRibbonsEnabled} from "../engine/ribbonPreview.js";
 import {devicePerformance} from "../engine/livePerformance.js";
 import {validTimer,validPlacement} from "../slotmachine/shared/scenePreferences.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -88,7 +89,7 @@ export default function SlotMachineV5() {
       if (!value.running && pending.current) {
         clearTimeout(timer.current); pending.current.reject(new Error("Camera stopped before the photo was taken.")); pending.current = null; cancelCapture.current();
       }
-    }, isAudience: () => true, getEvent: () => live.current.title,
+    }, isAudience: () => true, lightweightAR: () => lightweightRibbonsEnabled(location.search), getEvent: () => live.current.title,
     flashEnabled: () => live.current.flash,
     showCornerLogo: () => false,
     captureDimensions: () => ({aspect: CAMERA_ASPECT,maxLongEdge:2592}),

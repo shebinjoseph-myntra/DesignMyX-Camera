@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createBooth} from '../src/engine/boothEngine.js';
 import {canCaptureVideo} from '../src/engine/cameraState.js';
 
-function harness(){
+function harness(lightweight=true){
  const globals=['ImageCapture','createImageBitmap','window','document','navigator','requestAnimationFrame','cancelAnimationFrame','setTimeout','clearTimeout','Worker'];
  const saved=globals.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]);
  const frames=new Map(),timers=new Map();let serial=0,draws=0,stops=0,worker;
@@ -17,7 +17,7 @@ function harness(){
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgentData:{mobile:true},mediaDevices:{getUserMedia:async()=>stream}}});
  const video={...element(),readyState:2,videoWidth:1280,videoHeight:720,currentTime:1,paused:true,async play(){this.paused=false;}};
  const els=Object.fromEntries(['stage','scene','overlay','ribbonCanvas','count','countNum','flash','nameEditor','nameInput','cap'].map(key=>[key,element()]));els.video=video;
- const booth=createBooth(els,{state:state=>states.push(state),status:(state,text)=>status.push(state),isAudience:()=>true,getEvent:()=>"Test event",showCornerLogo:()=>false,fpsCap:()=>0,flashEnabled:()=>false,countFrom:()=>1,captureDimensions:()=>({aspect:3/4,maxLongEdge:2592}),captured:photo=>captured.push(photo)});
+ const booth=createBooth(els,{state:state=>states.push(state),status:(state,text)=>status.push(state),isAudience:()=>true,lightweightAR:()=>lightweight,getEvent:()=>"Test event",showCornerLogo:()=>false,fpsCap:()=>0,flashEnabled:()=>false,countFrom:()=>1,captureDimensions:()=>({aspect:3/4,maxLongEdge:2592}),captured:photo=>captured.push(photo)});
  return {booth,video,states,status,frames,timers,captured,sources,get draws(){return draws;},get stops(){return stops;},get worker(){return worker;},restore(){booth.destroy();for(const [key,descriptor]of saved){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}}};
 }
 
@@ -84,5 +84,12 @@ test('engine fallback exports the original video crop without enlargement',async
   assert.equal(h.captured[0].url,'data:image/png;540x720');
   const frozen=h.sources.find(source=>source.width===1280&&source.height===720);
   assert.ok(frozen,'Fallback must preserve original video pixels at shutter time');
+ }finally{h.restore();}
+});
+
+test('classic opt-out still starts camera without waiting for tracking',async()=>{
+ const h=harness(false);try{
+  await h.booth.start();assert.equal(canCaptureVideo(h.video,h.states.at(-1)),true);
+  [...h.frames.values()][0]();assert.ok(h.draws>0);
  }finally{h.restore();}
 });

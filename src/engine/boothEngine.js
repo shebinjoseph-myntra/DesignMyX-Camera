@@ -1,3 +1,4 @@
+import {createRibbonPreviewCache,drawOccludedRibbon} from "./ribbonPreview.js";
 import {capturePhotoSource,sourceSize,cameraConstraints} from "./photoSource.js";
 import {devicePerformance} from "./livePerformance.js";
 import {createWorkerSegmenter} from "./segmenterWorker.js";
@@ -19,6 +20,8 @@ export const GRADS=[
 
 export function createBooth(els, ui){
   const performanceProfile=devicePerformance();
+  const lightweightAR=ui.lightweightAR?.()===true;
+  const ribbonPreviewCache=createRibbonPreviewCache(15);
   const MP_VER="0.10.14";
   const WASM="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@"+MP_VER+"/wasm";
   // Candidate URLs, tried in order. Put files in ./models/ to self-host (first choice, works offline).
@@ -310,11 +313,11 @@ export function createBooth(els, ui){
     }catch(e){ R3D=null; return null; }
     return R3D;
   }
-  function rebuildRibbons(){ const R=R3D; if(!R) return;
+  function rebuildRibbons(){ ribbonPreviewCache.invalidate(); const R=R3D; if(!R) return;
     R.ribbons.forEach(r=>{ R.scene.remove(r.root); r.dispose(); });
     R.ribbons=ribbonDefs.map(d=>{ const r=new Ribbon(d); R.scene.add(r.root); return r; }); }
   function applyCfg(){ params.twist=cfg.twist; params.speed=cfg.speed; ribbonDefs=defsFromCfg(cfg); if(R3D) rebuildRibbons(); }
-  function sizeRibbonCanvas(){ const R=R3D; if(!R) return;
+  function sizeRibbonCanvas(){ ribbonPreviewCache.invalidate(); const R=R3D; if(!R) return;
     const w=stage.clientWidth, h=stage.clientHeight;
     if(!w||!h) return; // stage is detached/hidden right now — keep the last good size instead of shrinking to a few pixels
     R.renderer.setPixelRatio(Math.min((ui.maxDpr&&ui.maxDpr())||2,window.devicePixelRatio||1)); R.renderer.setSize(w,h,false);
@@ -340,10 +343,12 @@ export function createBooth(els, ui){
     for(const r of R.ribbons) r.root.visible=true;
     if(hi){ R.renderer.setSize(ow,oh,false); sizeRibbonCanvas(); }
   }
-  function renderRibbons(){
+  function renderRibbons(force=false){
     if(!isRibbonFrame() || (segEnabled&&!maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency))) return;
+    const now=performance.now();
+    if(lightweightAR&&!ribbonPreviewCache.shouldRender(now,force))return;
     const R=initRibbon3D(); if(!R) return;
-    const now=performance.now(); const dt=Math.min((now-rbLast)/1000,1/20); rbLast=now; rbT+=dt*params.speed;
+    const dt=Math.min((now-rbLast)/1000,lightweightAR?1/5:1/20); rbLast=now; rbT+=dt*params.speed;
     const ph=TAU*(rbT/params.loop);
     for(const r of R.ribbons){ r.update(ph); const u=r.material.uniforms; u.uOffset.value=((r.def.tiles*rbT)/params.loop)%1;
       if(r.def.isFront){ const d=r.def, t=rbT;   // two incommensurate sines per axis ≈ random-looking, never repeating exactly
@@ -448,16 +453,27 @@ export function createBooth(els, ui){
       c.beginPath(); c.ellipse(cx,cy,t.w*W*0.5,t.h*H*0.56,0,0,TAU); c.fill(); }
     c.restore();
   }
-  function drawPersonOnTop(ctx,W,H,source=video,maskReady=false){
-    if(!segEnabled || !maskReady || activeFrame==="none") return;
-    if(personC.width!==W||personC.height!==H){ personC.width=W; personC.height=H; }
-    if(fgC.width!==W||fgC.height!==H){ fgC.width=W; fgC.height=H; }
+  function prepareForegroundMask(W,H,source){
+    if(fgC.width!==W||fgC.height!==H){fgC.width=W;fgC.height=H;}
     // 1) foreground mask at output size: model mask (slightly blurred for clean edges) + hands + faces
     fgx.clearRect(0,0,W,H);
     fgx.save(); fgx.translate(W,0); fgx.scale(-1,1); fgx.imageSmoothingEnabled=true; fgx.imageSmoothingQuality="high";
     // The worker supplies a soft, closed matte; do not blur the person or the camera image.
     { const r=coverRect(W,H,source); const roi=maskRegion||{x:0,y:0,width:1,height:1};fgx.drawImage(maskCanvas,r.dx+roi.x*r.dw,r.dy+roi.y*r.dh,r.dw*roi.width,r.dh*roi.height); fgx.restore();
     fgx.save(); fgx.translate(r.dx,r.dy); paintHands(fgx,r.dw,r.dh); paintFaces(fgx,r.dw,r.dh); fgx.restore(); }
+  }
+  const occludedRibbon=document.createElement("canvas"),occludedContext=occludedRibbon.getContext("2d");
+  function drawLightweightBackground(ctx,W,H,source,maskReady){
+    if(!maskReady||!backC.width)return;
+    if(occludedRibbon.width!==W||occludedRibbon.height!==H){occludedRibbon.width=W;occludedRibbon.height=H;}
+    prepareForegroundMask(W,H,source);
+    drawOccludedRibbon(occludedContext,backC,fgC,W,H);
+    ctx.drawImage(occludedRibbon,0,0,W,H);
+  }
+  function drawPersonOnTop(ctx,W,H,source=video,maskReady=false){
+    if(!segEnabled || !maskReady || activeFrame==="none") return;
+    if(personC.width!==W||personC.height!==H){ personC.width=W; personC.height=H; }
+    prepareForegroundMask(W,H,source);
     // 2) person = mirrored video, cut by that mask
     pctx2.clearRect(0,0,W,H);
     pctx2.save(); pctx2.translate(W,0); pctx2.scale(-1,1); pctx2.drawImage(source,coverRect(W,H,source).dx,coverRect(W,H,source).dy,coverRect(W,H,source).dw,coverRect(W,H,source).dh); pctx2.restore();
@@ -468,13 +484,18 @@ export function createBooth(els, ui){
     ctx.clearRect(0,0,W,H);
     const maskReady=maskIsFresh(haveMask,maskUpdatedAt,performance.now(),maskLatency);
     drawVideoMirrored(ctx,W,H,source);
-    drawFrameDecor(ctx,W,H,hi,maskReady);
-    drawPersonOnTop(ctx,W,H,source,maskReady);
+    if(lightweightAR&&!hi&&isRibbonFrame()&&segEnabled){
+      drawLightweightBackground(ctx,W,H,source,maskReady);
+    }else{
+      drawFrameDecor(ctx,W,H,hi,maskReady);
+      drawPersonOnTop(ctx,W,H,source,maskReady);
+    }
     if(isRibbonFrame()) drawFrontRibbons(ctx,W,H);
     if(isRibbonFrame() && ui.showCornerLogo?.() !== false) drawDmyxLogo(ctx,W,H);
   }
 
   function selectFrame(id,preset){
+    ribbonPreviewCache.invalidate();
     activeFrame=id;
     if(preset){ cfg={...preset}; applyCfg(); } else if(id==="designmyx"){ applyCfg(); }
   }
@@ -800,7 +821,7 @@ export function createBooth(els, ui){
       if(destroyed||epoch!==captureEpoch||!running)return abortCapture();
       cap.width=W; cap.height=H;
       // Use original still/video pixels; the small preview canvas is never exported.
-      if(isRibbonFrame() && (!segEnabled||haveMask))renderRibbons();
+      if(isRibbonFrame() && (!segEnabled||haveMask))renderRibbons(true);
       composite(cctx,W,H,true,source);
     }catch(error){abortCapture();throw error;}
     finally{
@@ -865,7 +886,7 @@ export function createBooth(els, ui){
     cfg={...next}; if(edited) textEdited=true;
     clearTimeout(cfgTimer); cfgTimer=setTimeout(()=>{ if(isRibbonFrame()) applyCfg(); },90);
   }
-  function setBehind(on){ segEnabled=on; haveMask=false;maskHistory=null;maskUpdatedAt=-Infinity; if(!on) frontN=0;
+  function setBehind(on){ ribbonPreviewCache.invalidate(); segEnabled=on; haveMask=false;maskHistory=null;maskUpdatedAt=-Infinity; if(!on) frontN=0;
     if(!on){ haveMask=false; setSeg("Behind-person off — ribbon in front"); }
     else { segReported=false; setSeg(segmenter?"Segmentation active — ribbons flow behind you":"Segmentation model not loaded yet"); } }
 

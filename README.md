@@ -11,6 +11,21 @@ This public Pages edition supports camera capture and local photo download, plus
 
 Pushes to `main` automatically rebuild and publish this frontend through the **Deploy GitHub Pages** workflow. `npm run build:pages` builds this edition to ignored `pages-dist/`; `npm run build` still builds the separate Node-backed edition to `dist/`. Query-based wall URLs work without a server route or GitHub Pages SPA redirect.
 
+## Lightweight ribbon preview trial
+
+The default live preview reuses the rendered ribbon layers at 15 fps and masks those layers behind the person, avoiding a second read of the camera video. Camera frames and person tracking keep their previous independent schedules. The full-resolution saved-photo compositor, native model resolution and still-capture quality are unchanged.
+
+For an immediate comparison, open `?ar=classic` on the camera URL. This bypasses both trial optimizations and uses the previous live ribbon path. Neither mode changes saved camera preferences. Tracking still must initialize; the camera starts first and remains usable if effects are unavailable.
+
+The pre-trial source is preserved at tag **`stable-before-lightweight-ar-e471482`** (commit `e471482`). To restore the complete pre-trial source and redeploy through Pages:
+
+```sh
+git revert --no-edit lightweight-ar-trial-20261201
+git push origin main
+```
+
+The trial reduces scheduled ribbon redraws from 30 to 15 per second; this is a reduction in ribbon work, not a claim that the whole app runs twice as fast. Real phone performance and hair/hand edges still need device testing.
+
 ## Saved-photo quality
 
 The booth requests a detailed camera stream while keeping the live canvas and tracking copies smaller for responsiveness. At the shutter it uses `ImageCapture.takePhoto()` when supported, with a timeout and an original-video-frame fallback. Still photos receive their own segmentation mask so ribbons align with the saved image. No preview screenshot is used for export.
