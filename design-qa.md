@@ -17,3 +17,8 @@ Required fidelity surfaces: existing Booth Display for captions and existing app
 Deployed source and asset hashes were verified over HTTPS, and GitHub CI / Pages deployment succeeded for the implementation. A final CSS cleanup left-aligns invitation/share copy and removes trailing whitespace.
 
 Remaining device checks: physical phone gyroscope and software keyboard behavior; installed Instagram/X share-sheet destinations. Pages wall submissions remain disconnected and the UI explicitly reports this on Add, never a false success.
+
+
+## Follow-up: review control CSS correction
+
+User screenshot revealed the inherited `.spb button` reset (specificity 0,1,1) overrode the original single-class review controls (0,1,0), removing backgrounds and padding. Invitation/share/discard rules are now scoped under `.moment-editor` (at least 0,2,0), above that reset regardless of CSS loading order. Wall title/description and share label explicitly align left; Add has the filled pale-pink primary treatment; social/download tiles have subtle backgrounds; Discard has horizontal padding. The corrected fixture must include the actual `.spb` wrapper and shared camera stylesheet when rechecked. The format selector and Enable motion control are removed; moment downloads always encode full-resolution JPEG at 0.95. A required sensor permission request is tied to Done writing, never to an automatic effect. Build and automated tests verify source integrity; final visual/device checks remain as noted above.

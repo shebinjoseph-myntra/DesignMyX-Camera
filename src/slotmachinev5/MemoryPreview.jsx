@@ -7,16 +7,16 @@ import {exportMomentCard} from './momentExport.js';
 import {canShareMoment,shareMoment,momentFile} from './momentSharing.js';
 import {addToAttendeeWall} from '../lib/attendeeWall.js';
 import {STATIC_PREVIEW,assetUrl} from '../lib/deployment.js';
-import {motionPermissionNeeded,requestMotionAccess} from '../components/deviceTilt.js';
+import {requestMotionAccess} from '../components/deviceTilt.js';
 import HoloCard from '../components/HoloCard.jsx';
 
 export default function MemoryPreview({photo,onDone}){
- const [motionAllowed,setMotionAllowed]=useState(()=>!motionPermissionNeeded());
- const [caption,setCaption]=useState(''),[editing,setEditing]=useState(true),[format,setFormat]=useState('jpeg');
+ const [caption,setCaption]=useState(''),[editing,setEditing]=useState(true);
  const [revision,setRevision]=useState(0),[inputStyle,setInputStyle]=useState({}),[notice,setNotice]=useState('');
  const [working,setWorking]=useState(''),[prepared,setPrepared]=useState(null),[wallState,setWallState]=useState('idle');
  const canvas=useRef(null),root=useRef(null),input=useRef(null),finishButton=useRef(null),editButton=useRef(null);
  const assets=useRef({}),alive=useRef(true),busy=useRef(false),lastEditing=useRef(true),urls=useRef([]);
+ const motionRequested=useRef(false);
  const id=useRef(crypto.randomUUID()),captionKey=normalizeMomentCaption(caption),submitted=wallState==='submitted';
  const {source,capturedAt}=photo;
  const layout=useMemo(()=>momentCardLayout(source),[source]);
@@ -66,12 +66,12 @@ export default function MemoryPreview({photo,onDone}){
    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
   };document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);
  },[editing,onDone]);
- const finish=()=>{input.current?.blur();setNotice('');setEditing(false);};
+ const finish=()=>{if(!motionRequested.current){motionRequested.current=true;void requestMotionAccess();}input.current?.blur();setNotice('');setEditing(false);};
  const getJpeg=async()=>prepared?.key===captionKey?prepared.output:exportMomentCard(await composeMomentCard(source,caption,{capturedAt}));
  const saveOutput=output=>{const link=document.createElement('a');link.href=output.url;link.download=`my-moment-${capturedAt}.${output.extension}`;document.body.appendChild(link);link.click();link.remove();};
  const download=async()=>{
   if(busy.current)return;busy.current=true;setWorking('download');setNotice('');
-  try{const output=format==='jpeg'?await getJpeg():await exportMomentCard(await composeMomentCard(source,caption,{capturedAt}),'png');if(!alive.current){if(output!==prepared?.output)URL.revokeObjectURL(output.url);return;}if(output!==prepared?.output)urls.current.push(output.url);saveOutput(output);}
+  try{const output=await getJpeg();if(!alive.current){if(output!==prepared?.output)URL.revokeObjectURL(output.url);return;}if(output!==prepared?.output)urls.current.push(output.url);saveOutput(output);}
   catch{if(alive.current)setNotice('Couldn’t prepare the photo. Please try again.');}
   finally{busy.current=false;if(alive.current)setWorking('');}
  };
@@ -102,7 +102,6 @@ export default function MemoryPreview({photo,onDone}){
    </figure>
    {editing?<button ref={finishButton} className="moment-finish" type="button" onClick={finish}>Done writing</button>:<>
     <button ref={editButton} className="moment-edit-link" type="button" onClick={()=>{setPrepared(null);setEditing(true);setNotice('');}} disabled={!!working||submitted}>Edit caption</button>
-    {!motionAllowed&&<button type="button" className="moment-motion-enable" onClick={async()=>{const granted=await requestMotionAccess();setMotionAllowed(granted);if(!granted)setNotice('Motion access wasn’t enabled. The photo still works normally.');}}>Enable motion</button>}
     <section className="moment-wall-invite" aria-labelledby="wall-invite-title">
      <img className="moment-wall-art" src={assetUrl('brand/wall-invitation.png')} alt=""/>
      <div><h2 id="wall-invite-title">Join the attendee wall</h2><p>Your photo and words on the big screens during breaks and send-off.</p></div>
@@ -112,7 +111,7 @@ export default function MemoryPreview({photo,onDone}){
      <div className="moment-share-icons">{[['instagram','Instagram'],['twitter-x','X']].map(([icon,label])=><button key={icon} type="button" className="moment-icon-action" aria-label={`Share photo to ${label}`} title={`Share photo to ${label}`} onClick={()=>share(label)} disabled={!prepared||!!working}><img src={assetUrl(`icons/${icon}.svg`)} alt=""/></button>)}
      <button type="button" className="moment-icon-action" aria-label="Download photo" title="Download photo" onClick={download} disabled={!!working}><img src={assetUrl('icons/download.svg')} alt=""/></button></div>
      <button type="button" className="moment-discard" onClick={onDone} disabled={!!working}>Discard</button>
-    </div><label className="moment-export-format"><span>Download as</span><select aria-label="Download format" value={format} onChange={event=>setFormat(event.target.value)} disabled={!!working}><option value="jpeg">High quality JPG</option><option value="png">Lossless PNG</option></select></label></div>
+    </div></div>
    </>}
    <p className="moment-feedback" role="status" aria-live="polite">{working==='download'?'Preparing download…':notice||(!editing&&!prepared?'Preparing your photo…':'')}</p>
   </div>
