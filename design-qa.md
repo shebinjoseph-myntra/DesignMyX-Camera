@@ -1,3 +1,23 @@
+# Floating MYX release verification
+
+final result: blocked
+
+Scope: fresh automated visual comparison for the wall release. Code, builds and integration checks pass; a fresh side-by-side browser capture is blocked by native browser automation returning a blank page and then `noWindowsAvailable`. This is not a passing visual-QA claim. The user reviewed the running local wall, requested plain dissolve only, and explicitly requested pushing that change to GitHub.
+
+Source visual: `/Users/shebin.joseph/.codex/generated_images/01a22bf7-57c7-7481-b59c-5d3e73844f45/exec-65928c5c-8dac-4d2d-a385-d558e1f0f3a5.png` (1672 × 941). Intentional user overrides: original project ribbons and official logo; production photos retain native printed artwork; Pages uses clearly labelled vector samples rather than fictional portraits; plain one-second opacity dissolve with no zoom or floating.
+
+Local implementation: `http://127.0.0.1:5175/DesignMyX-Camera/?view=wall`. Prepared comparison: `.local/wall-qa/comparison.html` (ignored; 1600 × 900 CSS iframe scaled to 560 × 315 alongside the source). Neither a final comparison capture nor focused detail capture could be obtained in this release check. Earlier native Chrome preview confirmed the wall renders, fullscreen toggles, and sample IDs advance between groups; the final opacity-only transition has build verification and user-requested publication, not a new captured motion certification.
+
+Fidelity surfaces: bundled Archivo/brand typography retained; balanced four-row layout and central clear space; original black/gradient ribbon palette; source SVG logo/ribbons reused without rasterization; all layout controls, badges and footer links removed, leaving only fullscreen. These describe implementation intent; final image-quality and spacing comparison remains unverified. Physical screen/phone checks are not certified.
+
+Comparison history: user rejected staggered zoom, then rejected subtle zoom; both removed. Current CSS animates only opacity for one second, all cards remain stationary, with the original ribbon animation independent. Every group changes after the configured interval (new default ten seconds). 216 labelled sample cards demonstrate six groups. Existing host settings are retained.
+
+Validation: all 54 tests pass against an isolated copy of the staged release, including a 503-photo roster rotation test and approval protection. Production and Pages builds pass. Runtime photos, private environment files and moderator credentials remain excluded. An unrelated working-tree backend edit is deliberately not included in this release.
+
+Follow-up: capture the final wall beside the selected source when native browser capture is available; check the dissolve on the event display. Historical camera/review verification follows below and does not certify the new wall release.
+
+---
+
 # Moments experience verification
 
 Current pass scope: first-fold action visibility on the review screen. Physical motion, installed social-app destinations and backend connectivity are not certified by this layout check.

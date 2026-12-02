@@ -2,7 +2,8 @@ import {assetUrl,viewUrl,STATIC_PREVIEW} from "./lib/deployment.js";
 import { useCallback, useEffect, useState } from 'react';
 import { request } from './lib/attendeeWall.js';
 import './moderation.css';
-const defaults={layout:'myx',photosPerPage:36,rotationSeconds:20,showNames:true,showCount:true,showRibbons:true};
+import {DEFAULT_WALL_SETTINGS} from './wallLayout.js';
+const defaults=DEFAULT_WALL_SETTINGS;
 const labels={pending:'Awaiting approval',approved:'On the wall',hidden:'Hidden'};
 export default function Moderation() {
   const [auth,setAuth]=useState(null),[key,setKey]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState('');

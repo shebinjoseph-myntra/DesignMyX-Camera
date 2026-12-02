@@ -181,3 +181,21 @@ test('laptop listener binds only to the loopback interface',async()=>{
   try{assert.equal(f.address().address,'127.0.0.1');assert.notEqual(f.address().address,'0.0.0.0');assert.equal((await f.request('/api/health')).status,200);}
   finally{await f.cleanup();}
 });
+
+test('Floating MYX cycles every approved photo across a 503-person roster and keeps the centre clear',()=>{
+  const photos=Array.from({length:503},(_,index)=>({id:String(index)}));
+  for(const size of [24,36,48]){
+    const settings={photosPerPage:size},seen=[];
+    const pages=Math.ceil(photos.length/size);
+    for(let page=0;page<pages;page++){
+      const batch=wallBatch(photos,page,'myx',settings);
+      seen.push(...batch.photos.map(photo=>photo.id));
+      const slots=collageSlots(batch.photos.length);
+      assert.equal(slots.length,batch.photos.length);
+      assert.ok(slots.every(([x,y])=>!(x>39&&x<61&&y>30&&y<70)));
+    }
+    assert.equal(new Set(seen).size,503);
+    assert.equal(seen.length,503);
+    assert.deepEqual(wallBatch(photos,pages,'myx',settings).photos,wallBatch(photos,0,'myx',settings).photos);
+  }
+});

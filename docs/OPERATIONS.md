@@ -15,7 +15,7 @@ Only submitted photos are uploaded. Photos from guests who only download or fini
 ## URLs
 
 - `/` (or `/camera`) — guest camera. Make your printed event QR point here.
-- `/wall` — event display; follows settings saved by moderators.
+- `/wall` — event display; follows settings saved by moderators. Its only visible control is fullscreen; configuration stays in moderation.
 - `/wall?layout=myx` — centre-logo layout override for this screen.
 - `/wall?layout=gallery` — photo-grid layout override for this screen.
 - `/moderate` — protected event-team moderation and wall settings.
@@ -42,11 +42,11 @@ Existing photos from the earlier, unmoderated edition are retained but moved to 
 
 ## Layout for approximately 200 attendees
 
-The default MYX-centre view shows **36 approved Polaroids per group**, scattered around a smaller central logo. The placement varies across the screen with gentle overlap and floating motion. Groups rotate every **20 seconds**. With 200 approved photos this is six groups, or about two minutes for a complete cycle. All approved photos participate; this is not a latest-photos-only feed.
+The default MYX-centre view shows **36 approved Polaroids per group**, scattered around a smaller central logo. The cards hold still in a balanced arrangement with a smaller central logo. Groups change every **10 seconds** using a plain one-second dissolve, without zoom, floating or staggered motion. With 200 approved photos this is six groups, or about one minute for a complete cycle. All approved photos participate; this is not a latest-photos-only feed.
 
-Choose 24 photos for a less crowded display or 48 for a denser display. The gallery view shows at most 24 photos per group. New submissions generate 360-pixel-wide wall thumbnails so the screen does not need to load every full-resolution image. Only the active group's photos are mounted. Older photos without thumbnails fall back to their originals.
+Choose 24 photos for a less crowded display or 48 for a denser display. The gallery view shows at most 24 photos per group. New submissions generate 360-pixel-wide wall thumbnails so the screen does not need to load every full-resolution image. Only the active group and its briefly dissolving predecessor are mounted; the next group's thumbnails are prefetched. Older photos without thumbnails fall back to their originals.
 
-Ribbons bend on 11–15-second loops while their lettering travels along them. Device reduced-motion preferences stop decorative movement. Mobile screens use a scrollable two-column arrangement for readability.
+The original project ribbons are preserved. Ribbons bend on 11–15-second loops while their lettering travels along them. Device reduced-motion preferences stop decorative movement. Mobile screens use a scrollable two-column arrangement for readability.
 
 ## Node hosting
 

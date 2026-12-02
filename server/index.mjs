@@ -12,7 +12,7 @@ const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const equal = (a,b) => crypto.timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type':'application/json', 'Cache-Control':'no-store' }); res.end(JSON.stringify(body)); };
 const statuses = ['pending','approved','hidden'];
-const defaultSettings = { layout:'myx', photosPerPage:36, rotationSeconds:20, showNames:true, showCount:true, showRibbons:true };
+const defaultSettings = { layout:'myx', photosPerPage:36, rotationSeconds:10, showNames:true, showCount:true, showRibbons:true };
 function validateSettings(input) {
   if (!input || !['myx','gallery'].includes(input.layout) || ![24,36,48].includes(input.photosPerPage) || ![10,15,20,30].includes(input.rotationSeconds) || ['showNames','showCount','showRibbons'].some(key => typeof input[key] !== 'boolean')) return null;
   return Object.fromEntries(Object.keys(defaultSettings).map(key => [key,input[key]]));

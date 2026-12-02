@@ -1,37 +1,60 @@
-import {assetUrl,viewUrl,STATIC_PREVIEW} from "./lib/deployment.js";
-import {useEffect,useState} from 'react';
+import {assetUrl,STATIC_PREVIEW} from './lib/deployment.js';
+import {useEffect,useMemo,useState} from 'react';
 import {getPublicWall} from './lib/attendeeWall.js';
 import BrandRibbons from './BrandRibbons.jsx';
 import CollageWall from './CollageWall.jsx';
 import {DEFAULT_WALL_SETTINGS,wallBatch} from './wallLayout.js';
+import './wall-display.css';
 
-export default function EventWall() {
-  const [override,setOverride]=useState(()=>new URLSearchParams(location.search).get('layout'));
+export default function EventWall(){
+  const override=new URLSearchParams(location.search).get('layout');
   const [settings,setSettings]=useState(DEFAULT_WALL_SETTINGS);
   const layout=['myx','gallery'].includes(override)?override:settings.layout;
   const [photos,setPhotos]=useState([]),[connection,setConnection]=useState('connecting'),[page,setPage]=useState(0);
-  const changeLayout=value=>{setOverride(value);setPage(0);const url=new URL(location.href);url.searchParams.set('layout',value);history.replaceState(null,'',url);};
+  const [fullscreen,setFullscreen]=useState(false),[fullscreenError,setFullscreenError]=useState('');
   useEffect(()=>{
     let active=true,timer;const controller=new AbortController();
     const refresh=async()=>{
-      try{const data=await getPublicWall({signal:controller.signal});if(active){setPhotos(data.photos);setSettings(data.settings || DEFAULT_WALL_SETTINGS);setConnection(STATIC_PREVIEW?'preview':'live');}}
-      catch(e){if(active && e.name!=='AbortError')setConnection('reconnecting');}
+      try{const data=await getPublicWall({signal:controller.signal});if(active){setPhotos(old=>old.length===data.photos.length&&old.every((photo,index)=>photo.id===data.photos[index].id&&photo.url===data.photos[index].url&&photo.name===data.photos[index].name)?old:data.photos);setSettings(data.settings||DEFAULT_WALL_SETTINGS);setConnection(STATIC_PREVIEW?'preview':'live');}}
+      catch(error){if(active&&error.name!=='AbortError')setConnection('reconnecting');}
       if(active)timer=setTimeout(refresh,5000);
     };
     refresh();return()=>{active=false;clearTimeout(timer);controller.abort();};
   },[]);
-  useEffect(()=>{const timer=setInterval(()=>setPage(p=>p+1),settings.rotationSeconds*1000);return()=>clearInterval(timer);},[settings.rotationSeconds]);
   const group=wallBatch(photos,page,layout,settings);
-  return <main className="event-wall" data-empty={!photos.length} data-layout={layout} data-show-names={settings.showNames} data-show-count={settings.showCount}>
-    {settings.showRibbons && <BrandRibbons/>}
-    <header className="identity-header"><a className="identity-brand" href={viewUrl("camera")} aria-label="designMYX 26 photo booth"><img src={assetUrl("/brand/myntra-emblem.png")} alt="Myntra"/><span/><img src={assetUrl("/brand/designmyx-26.svg")} alt="designMYX 26"/></a>
-      <div className="wall-live"><div className="wall-layout-options" role="group" aria-label="Wall layout"><button type="button" aria-pressed={layout==='myx'} onClick={()=>changeLayout('myx')}>MYX centre</button><button type="button" aria-pressed={layout==='gallery'} onClick={()=>changeLayout('gallery')}>Photo wall</button></div><span className={`wall-connection is-${connection}`} role="status"><i/>{connection==='preview'?'SAMPLE WALL · PREVIEW':connection==='live'?'LIVE FROM THE MYX':connection==='connecting'?'CONNECTING TO THE MYX':'RECONNECTING…'}</span><button type="button" onClick={()=>document.documentElement.requestFullscreen?.().catch(()=>{})} aria-label="Show identity wall in full screen">Full screen ↗</button></div>
-    </header>
+  const approvedIds=useMemo(()=>new Set(photos.map(photo=>photo.id)),[photos]);
+  useEffect(()=>{
+    if(group.pages<2)return;
+    const timer=setInterval(()=>setPage(value=>value+1),settings.rotationSeconds*1000);
+    return()=>clearInterval(timer);
+  },[settings.rotationSeconds,group.pages]);
+  // Warm only the next cohort, rather than loading 200+ full-size photos at once.
+  useEffect(()=>{
+    if(group.pages<2)return;
+    const next=wallBatch(photos,page+1,layout,settings);
+    const images=next.photos.map(photo=>{const image=new Image();image.src=photo.url;return image;});
+    return()=>images.forEach(image=>{image.src='';});
+  },[photos,page,layout,settings.photosPerPage,group.pages]);
+  useEffect(()=>{
+    const update=()=>setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange',update);update();
+    return()=>document.removeEventListener('fullscreenchange',update);
+  },[]);
+  const toggleFullscreen=async()=>{
+    setFullscreenError('');
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+      else setFullscreenError('Use your browser’s fullscreen option on this device.');
+    }catch{setFullscreenError('Fullscreen could not open. Try your browser’s fullscreen option.');}
+  };
+  return <main className="event-wall floating-myx" data-empty={!photos.length} data-layout={layout}>
+    {settings.showRibbons&&<BrandRibbons/>}
+    <button className="wall-fullscreen" type="button" onClick={toggleFullscreen} aria-label={fullscreen?'Exit full screen':'Enter full screen'} title={fullscreen?'Exit full screen':'Full screen'} aria-pressed={fullscreen}><img src={assetUrl('icons/fullscreen.svg')} alt=""/></button>
+    {fullscreenError&&<p className="wall-fullscreen-error" role="status">{fullscreenError}</p>}
+    <span className="wall-sr-only" role="status">{connection==='preview'?'Sample wall preview':connection==='live'?'Connected':connection==='connecting'?'Connecting':'Reconnecting to the wall'}</span>
     <section className="identity-content" aria-labelledby="identity-title">
-      {layout==='gallery' && <><div className="identity-title-row"><div><p className="identity-eyebrow">DIFFERENT MINDS. ONE MYX.</p><h1 id="identity-title">THE IDENTITY WALL<span>✳</span></h1></div><p className="identity-count"><b>{STATIC_PREVIEW?'DEMO':String(photos.length).padStart(2,'0')}</b><span>{STATIC_PREVIEW?'SAMPLE CARDS':photos.length===1?'FACE IN THE MYX':'FACES IN THE MYX'}</span></p></div>
-      {!photos.length?<div className="event-wall-empty"><p className="identity-eyebrow">THE NEXT FACE COULD BE YOURS.</p><h2>YOU MAKE<br/>THE <span>MYX.</span></h2><p>Take a photo and submit your name.<br/>Approved moments will appear here.</p><a href={viewUrl("camera")}>Get in the MYX <span>↗</span></a></div>:<div className="event-wall-grid" data-sparse={group.photos.length<=3} style={{'--columns':Math.min(group.photos.length,6),'--gallery-rows':Math.ceil(group.photos.length/6)}} key={group.current}>{group.photos.map((photo,index)=><figure key={photo.id} style={{'--tilt':`${[-2,1.5,-1,2,-1.5,1][index%6]}deg`,'--arrival':`${index*25}ms`}}><img src={photo.url} alt={`Conference Polaroid of ${photo.name}`} decoding="async"/><figcaption>{photo.name}</figcaption></figure>)}</div>}</>}
-      {layout==='myx' && <CollageWall photos={group.photos} page={group.current}/>}
+      {layout==='myx'?<CollageWall photos={group.photos} page={group.current} approvedIds={approvedIds} capacity={Math.min(group.size,photos.length)}/>:<><h1 id="identity-title" className="wall-gallery-logo"><img src={assetUrl('brand/designmyx-26.svg')} alt="designMYX 26 — The identity wall"/></h1><div className="event-wall-grid" key={group.current}>{group.photos.map(photo=><figure key={photo.id}><img src={photo.url} alt={`Polaroid: ${photo.name}`} decoding="async"/></figure>)}</div>{!photos.length&&<p className="wall-empty">Approved moments will appear here.</p>}</>}
     </section>
-    <footer className="identity-footer"><p>GOOD PEOPLE. <span>GREAT MYX.</span><span className="footer-photo-count"> · {STATIC_PREVIEW?'SAMPLE CARDS ONLY':`${photos.length} ${photos.length===1?'FACE':'FACES'}`}</span></p><div>{group.pages>1 && <span className="wall-page">{String(group.current+1).padStart(2,'0')} / {String(group.pages).padStart(2,'0')}</span>}<a href={viewUrl("camera")}>Your face belongs here <span>↗</span></a></div></footer>
   </main>;
 }

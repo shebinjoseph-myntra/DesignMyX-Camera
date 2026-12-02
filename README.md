@@ -15,6 +15,10 @@ This public Pages edition supports camera capture, editable personal captions an
 
 Pushes to `main` automatically rebuild and publish this frontend through the **Deploy GitHub Pages** workflow. `npm run build:pages` builds this edition to ignored `pages-dist/`; `npm run build` still builds the separate Node-backed edition to `dist/`. Query-based wall URLs work without a server route or GitHub Pages SPA redirect.
 
+## Floating MYX wall
+
+The wall uses the original animated project ribbons around a smaller central logo and a balanced arrangement of Polaroids. Its only visible control is fullscreen. By default, 36 approved photos are shown per group and groups change every 10 seconds with a plain one-second dissolve: no zoom, floating or staggered entrances. The next group’s thumbnails are prefetched; the last partial group retains the same card sizes and positions. The Pages preview cycles through 216 labelled sample cards; it contains no attendee photographs. Layout, density and timing can still be configured in the protected moderation dashboard on a Node host. Existing saved timing settings remain in force until changed there.
+
 ## Moments camera
 
 - Choose **No delay**, 1, 2, 3, 4, 5 or 10 seconds in the top-right timer or the machine selector.

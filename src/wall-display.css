@@ -1,0 +1,37 @@
+/* Floating MYX: the existing animated BrandRibbons artwork stays untouched. */
+.event-wall.floating-myx{height:100dvh;min-height:0;padding:0;overflow:hidden;background:#000;}
+.floating-myx .brand-ribbons{opacity:1;}
+.floating-myx .identity-content{flex:1;min-height:0;padding:13vh 5vw 10vh 3.5vw;}
+.floating-myx .identity-collage{position:relative;display:block;min-height:0;height:100%;}
+.floating-myx .myx-centre{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22%;margin:0;z-index:2;}
+.floating-myx .myx-centre h1{margin:0;line-height:1;}
+.floating-myx .myx-centre h1 img{display:block;width:100%;height:auto;}
+.floating-myx .myx-centre>p{font:400 clamp(11px,1vw,18px)/1.5 system-ui,sans-serif;color:#aaa;margin:20px 0 0;}
+.floating-myx .collage-photos{position:absolute;inset:0;display:block;padding:0;animation:myx-set-in 1s linear both;}
+.floating-myx .collage-photos.is-leaving{animation:myx-set-out 1s linear both;pointer-events:none;}
+.floating-myx .collage-photos>figure{position:absolute;left:var(--x);top:var(--y);width:var(--photo-width);margin:0;transform:translate(-50%,-50%) rotate(var(--tilt));animation:none;}
+.floating-myx .collage-photos.is-leaving>figure{animation:none;}
+.floating-myx .collage-photo-float{animation:none;}
+.floating-myx .collage-photo-float>img{display:block;width:100%;height:auto;max-height:21vh;object-fit:contain;filter:drop-shadow(0 7px 12px #0008);box-shadow:none;}
+.event-wall .wall-fullscreen{position:absolute;top:clamp(14px,2.5vh,30px);right:clamp(14px,2vw,38px);z-index:5;width:48px;height:48px;display:grid;place-items:center;border:1px solid #ffffff2b;border-radius:10px;background:#111c;backdrop-filter:blur(12px);padding:12px;color:#fff;}
+.wall-fullscreen img{width:22px;height:22px;filter:invert(1);}
+.event-wall .wall-fullscreen:hover{background:#272727;border-color:#fff8;}
+.wall-fullscreen-error{position:absolute;right:24px;top:72px;z-index:5;max-width:260px;padding:12px;background:#181818;color:#fff;font:13px/1.5 system-ui;}
+.wall-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;}
+.floating-myx .wall-gallery-logo{width:220px;margin:0 auto 24px;}
+.wall-gallery-logo img{width:100%;}
+.floating-myx .event-wall-grid{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:18px;min-height:0;}
+.floating-myx .event-wall-grid img{width:100%;height:100%;object-fit:contain;}
+.wall-empty{text-align:center;color:#aaa;}
+@keyframes myx-set-in{from{opacity:0}to{opacity:1}}
+@keyframes myx-set-out{from{opacity:1}to{opacity:0}}
+/* A portrait device keeps the same complete event composition, without a long grid. */
+@media(max-aspect-ratio:1/1){
+ .floating-myx .identity-content{padding:14vh 6vw 12vh;}
+ .floating-myx .myx-centre{width:28%;}
+ .floating-myx .collage-photos>figure{width:min(8.1vw,9vh);}
+ .floating-myx .collage-photo-float>img{max-height:17vh;}
+ .floating-myx .event-wall-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:8px;}
+ .floating-myx .wall-gallery-logo{width:150px;}
+}
+@media(prefers-reduced-motion:reduce){.floating-myx .collage-photos,.floating-myx .collage-photos.is-leaving,.floating-myx .collage-photos>figure,.floating-myx .collage-photo-float{animation:none;}.floating-myx .collage-photos.is-leaving{display:none;}}
