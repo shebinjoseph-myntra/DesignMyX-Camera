@@ -94,7 +94,7 @@
 
 /* Reserve the complete share/footer row first, outside the shrinking review content.
    The portal escapes the transformed camera stage, so the fold is the phone viewport. */
-.moment-editor.mobile-result{height:min(100svh,var(--review-height,100dvh));}
+.moment-editor.mobile-result{z-index:1000;height:min(100svh,var(--review-height,100dvh));}
 .moment-editor .moment-photo-space{width:100%;display:flex;align-items:center;justify-content:center;}
 .moment-editor.is-reviewing{display:flex;flex-direction:column;overflow:hidden;}
 .moment-editor.is-reviewing .moment-content{flex:1;min-height:0;height:auto;margin:0 auto;padding:12px 16px 10px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;grid-template-areas:'heading' 'photo' 'edit' 'wall' 'feedback';gap:8px;align-items:start;}
