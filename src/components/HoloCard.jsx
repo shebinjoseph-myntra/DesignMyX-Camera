@@ -697,4 +697,3 @@ export default function HoloCard({
     </div>
   );
 }
-

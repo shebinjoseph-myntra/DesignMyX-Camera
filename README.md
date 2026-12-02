@@ -124,3 +124,5 @@ The supplied HoloCard effect runs only in review. Phone pitch/roll controls its 
 Instagram and X buttons open the device's native file-sharing sheet when available; websites cannot choose the destination app or guarantee it is installed/listed. The guest chooses the destination and confirms posting. Unsupported browsers show download-and-attach guidance, and cancellations are not presented as errors. No social login or background posting is used.
 
 The attendee-wall Add action is available only after Done writing, separate from downloading and social sharing. Pages still has no upload backend. In the Node edition, the final composed JPG is submitted pending moderator approval, using the guest caption as its wall label (or a neutral label for an empty caption); retries reuse a submission ID. Once sent, editing is locked to avoid implying an already-submitted card changed. No laptop service or tunnel is started by the web UI.
+
+Rollback snapshot before this editor: tag `stable-before-inline-polaroid-adad927`. Restore that source as a new commit if needed; do not force-push deployment history.
