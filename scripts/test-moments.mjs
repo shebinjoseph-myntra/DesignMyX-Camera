@@ -118,3 +118,37 @@ test('native photo sharing is feature-detected and passes the actual photo file 
  assert.equal(canShareMoment(file,{}),false);
  assert.equal(canShareMoment(file,{share(){},canShare(){throw new Error('Blocked');}}),false);
 });
+
+test('native capture freezes, prints, then opens review while retaining the untouched source',async()=>{
+ const {completeNativeCapture}=await import('../src/slotbooth/nativeCaptureFlow.js');
+ const {flowReducer,initialFlow}=await import('../src/slotbooth/logic.js');
+ const {PRINT_MOTION,printPhase}=await import('../src/slotmachinev5/printMotion.js');
+ const source={width:3024,height:4032},canvas={width:900,height:1400},events=[],photos=[];
+ let state=['START','TICK','CAPTURE'].reduce((s,type)=>flowReducer(s,{type}),initialFlow);
+ await completeNativeCapture({source,width:3024,height:4032},{...PRINT_MOTION,renderPrint:(original,time)=>{assert.equal(original,source);assert.ok(Number.isFinite(time));events.push('render');return canvas;},onSound:sound=>events.push(sound)},{alive(){},wait:async ms=>{events.push(ms);if(ms===PRINT_MOTION.printMs)assert.equal(state.state,'developing');},onPhoto:photo=>photos.push(photo),onStage:type=>{events.push(type);state=flowReducer(state,{type});}});
+ assert.deepEqual(events,[PRINT_MOTION.freezeMs,'render','CAPTURED','print',PRINT_MOTION.printMs,'DONE']);
+ assert.equal(state.state,'done');assert.equal(photos.length,2);
+ assert.equal(photos[0].source,source);assert.equal(photos[1].source,source);assert.equal(photos[1].canvas,canvas);
+ assert.equal(photos[1].width,3024);assert.equal(photos[1].height,4032);assert.equal(photos[0].capturedAt,photos[1].capturedAt);
+ assert.equal(photos[1].blob,undefined);assert.equal(photos[1].url,undefined);
+ // The renderer's feed/release timeline completes before the editor is opened.
+ assert.equal(printPhase(0).feed,0);assert.equal(printPhase(.7).released,false);
+ const completed=printPhase(PRINT_MOTION.printMs/1000-PRINT_MOTION.delay);
+ assert.equal(completed.feed,1);assert.equal(completed.release,1);
+});
+
+test('cancelling during freeze or paper feed cannot reopen the caption editor',async()=>{
+ const {completeNativeCapture}=await import('../src/slotbooth/nativeCaptureFlow.js');
+ for(const cancelOnWait of [1,2]){
+  let active=true,waits=0;const stages=[];
+  await assert.rejects(completeNativeCapture({source:{width:1920,height:1080},width:1920,height:1080},{freezeMs:280,printMs:2700,renderPrint:()=>({width:900,height:500})},{wait:async()=>{if(++waits===cancelOnWait)active=false;},alive(){if(!active)throw new Error('Cancelled');},onPhoto(){},onStage:stage=>stages.push(stage)}),/Cancelled/);
+  assert.equal(stages.includes('DONE'),false);
+  assert.deepEqual(stages,cancelOnWait===1?[]:['CAPTURED']);
+ }
+});
+
+test('native direct review remains immediate when a flow has no print renderer',async()=>{
+ const {completeNativeCapture}=await import('../src/slotbooth/nativeCaptureFlow.js');const stages=[];
+ await completeNativeCapture({source:{width:640,height:480},width:640,height:480},{},{alive(){},wait:()=>{throw new Error('Unexpected delay');},onPhoto(){},onStage:stage=>stages.push(stage)});
+ assert.deepEqual(stages,['CAPTURED','DONE']);
+});

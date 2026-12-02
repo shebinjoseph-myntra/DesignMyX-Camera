@@ -19,6 +19,8 @@ import { createStageMachine3D } from "./machine3d.js";
 import { createIdleScreen } from "../slotmachine/idleScreen.js";
 import {PATTERNS} from "../slotmachine/neonDisplay.js";
 import {DEFAULT_DELAY} from "./delayState.js";
+import {renderMomentCard} from './momentCard.js';
+import {loadMomentBrand} from './momentBrand.js';
 import { PRINT_MOTION } from "./printMotion.js";
 import "../slotbooth/photobooth.css";
 import "../slotmachine/slotmachine.css";
@@ -106,6 +108,10 @@ export default function SlotMachineV5() {
     },
   }), []);
 
+  const printBrand=useRef(null);
+  useEffect(()=>{let active=true;void loadMomentBrand().then(logo=>{if(active)printBrand.current=logo;}).catch(()=>{});return()=>{active=false;};},[]);
+  // A bounded texture is enough for moving paper; the original source remains untouched.
+  const renderPrint=useCallback((source,capturedAt)=>renderMomentCard(document.createElement('canvas'),source,'',900,{capturedAt,logo:printBrand.current}),[]);
   const flow = useCaptureFlow({
     capture: () => new Promise((resolve, reject) => {
       if (!canCaptureVideo(stage.current?.querySelector("video"), cameraState.current) || !api.current) {
@@ -120,15 +126,15 @@ export default function SlotMachineV5() {
         }).catch(reason => { clearTimeout(timer.current); pending.current?.reject(reason); pending.current = null; });
       } catch (reason) { clearTimeout(timer.current); pending.current = null; reject(reason); }
     }),
-    directReview:true, ar, seconds: s.seconds, caption: s.title, printMs: reduced ? 900 : PRINT_MOTION.printMs, freezeMs: reduced ? 100 : PRINT_MOTION.freezeMs,
+    directReview:true, renderPrint, ar, seconds: s.seconds, caption: s.title, printMs: reduced ? 900 : PRINT_MOTION.printMs, freezeMs: reduced ? 100 : PRINT_MOTION.freezeMs,
   });
   cancelCapture.current = () => { setReturning(true); flow.cancel(); };
-  const finishPhoto = useCallback(() => { setReturning(false); flow.finish(); }, [flow.finish]);
+  const finishPhoto = useCallback(() => { setReturning(true); flow.finish(); }, [flow.finish]);
   const busy = cam.busy || flow.busy || returning;
   const done = flow.flow.state === "done" && flow.photo;
   const switchCamera=useCallback(async()=>{if(busy||cam.starting)return;setCameraNotice("");if(await api.current?.switchCamera()===false)setCameraNotice("Couldn’t switch cameras. Please try again.");},[busy,cam.starting]);
   useEffect(()=>{void loadCaptionFont();},[]);
-  useEffect(()=>{api.current?.setPreviewPaused?.(!!done);machine.current?.setPaused?.(!!done);},[done]);
+  useEffect(()=>{api.current?.setPreviewPaused?.(!!flow.photo);machine.current?.setPaused?.(!!done);},[done,flow.photo]);
   const start = useCallback(() => { if (api.current) api.current.start(); else setStatus("Camera is loading. Please try again in a moment."); }, []);
   const take = useCallback(() => {
     if (wallOpen || busy || cam.starting || done || !canCaptureVideo(stage.current?.querySelector("video"), cameraState.current)) return false;
@@ -205,7 +211,7 @@ export default function SlotMachineV5() {
     return () => { active = false; };
   }, [flow.frozen, flow.photo,done]);
   useEffect(() => {
-    if (flow.flow.state === "developing" && flow.photo) { machine.current?.showPrint(flow.photo.canvas); }
+    if (flow.flow.state === "developing" && flow.photo?.canvas) { machine.current?.showPrint(flow.photo.canvas); }
     else if (flow.flow.state === "idle") { setPaperReleased(false); machine.current?.reset(); }
   }, [flow.flow.state, flow.photo]);
   const onReady = useCallback(value => { api.current = value; }, []);

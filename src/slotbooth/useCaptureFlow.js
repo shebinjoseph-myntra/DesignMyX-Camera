@@ -2,24 +2,27 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { flowReducer, initialFlow } from "./logic.js";
 import { composeCard, cropImageToCanvas, exportCanvas, loadImage } from "./capture.js";
 
+import {completeNativeCapture} from './nativeCaptureFlow.js';
+
 const CANCELLED = Symbol("cancelled");
 
 /**
  * idle → countdown (the AR engine counts down + flashes) → freeze → print (developing) → done.
- * `capture()` must resolve with the AR frame as an image URL.
+ * `capture()` resolves with an image URL, or a native source in directReview mode.
+ * Native sources can supply renderPrint for a display-only slot animation before review.
  */
-export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSound, renderPhoto, directReview=false, printMs = 4600, freezeMs = 1000 }) {
+export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSound, renderPhoto, renderPrint, directReview=false, printMs = 4600, freezeMs = 1000 }) {
   const [flow, dispatch] = useReducer(flowReducer, initialFlow);
   const [frozen, setFrozen] = useState(null);
   const [photo, setPhoto] = useState(null);
   const token = useRef(0), live = useRef(false), sourceUrls=useRef(new Set());
   const releaseSources=()=>{sourceUrls.current.forEach(URL.revokeObjectURL);sourceUrls.current.clear();};
   useEffect(()=>()=>releaseSources(),[]);
-  const cfg = useRef({}); cfg.current = { capture, ar, seconds, caption, onCapture, onSound, renderPhoto, freezeMs, directReview };
+  const cfg = useRef({}); cfg.current = { capture, ar, seconds, caption, onCapture, onSound, renderPhoto, renderPrint, freezeMs, printMs, directReview };
 
   const busy = flow.state !== "idle" && flow.state !== "done";
 
-  const cancel = useCallback(() => { token.current++; live.current = false; dispatch({ type: "CANCEL" }); setFrozen(null); releaseSources(); }, []);
+  const cancel = useCallback(() => { token.current++; live.current = false; dispatch({ type: "CANCEL" }); setFrozen(null); setPhoto(old=>{if(old?.url)URL.revokeObjectURL(old.url);return null;}); releaseSources(); }, []);
 
   const run = useCallback(async () => {
     if (live.current) return;
@@ -34,8 +37,7 @@ export function useCaptureFlow({ capture, ar, seconds, caption, onCapture, onSou
       const captured = await c.capture();
       if(c.directReview&&captured?.source){
         alive();dispatch({type:'CAPTURE'});c.onSound?.('shutter');
-        setPhoto({source:captured.source,width:captured.width,height:captured.height,capturedAt:Date.now()});
-        dispatch({type:'CAPTURED'});dispatch({type:'DONE'});return;
+        await completeNativeCapture(captured,c,{wait,alive,onPhoto:setPhoto,onStage:type=>dispatch({type})});return;
       }
       const url=captured;
       if(url.startsWith('blob:'))sourceUrls.current.add(url);
