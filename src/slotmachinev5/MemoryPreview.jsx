@@ -34,13 +34,14 @@ export default function MemoryPreview({photo,onDone}){
  useLayoutEffect(()=>{
   if(editing)return;
   const panel=root.current,slot=panel?.querySelector('.moment-photo-space');if(!slot)return;
+  const editLink=slot.querySelector('.moment-edit-link');
   let frame=0;
   const fit=()=>{
-   const width=reviewPrintWidth({viewportHeight:slot.clientHeight,contentWidth:Math.max(0,slot.clientWidth-8),occupiedHeight:4,aspect:layout.width/layout.height});
+   const width=reviewPrintWidth({viewportHeight:slot.clientHeight,contentWidth:Math.max(0,slot.clientWidth-8),occupiedHeight:4+(editLink?editLink.getBoundingClientRect().height+8:0),aspect:layout.width/layout.height});
    panel.style.setProperty('--review-print-width',`${Math.floor(width)}px`);
   };
   const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(fit);};
-  const observer=new ResizeObserver(schedule);observer.observe(slot);fit();
+  const observer=new ResizeObserver(schedule);observer.observe(slot);if(editLink)observer.observe(editLink);fit();
   return()=>{cancelAnimationFrame(frame);observer.disconnect();};
  },[editing,layout]);
  useEffect(()=>{
@@ -109,14 +110,15 @@ export default function MemoryPreview({photo,onDone}){
  return createPortal(<section className={`mobile-result moment-result moment-editor ${editing?'is-editing':'is-reviewing'}`} ref={root} role="dialog" aria-modal="true" aria-labelledby="result-title" aria-busy={!!working}>
   <div className="moment-content">
    <header className="moment-heading"><h1 id="result-title">Your moment is ready.</h1></header>
-   <div className="moment-photo-space"><figure className="moment-print" style={frameStyle}>
+   <div className="moment-photo-space"><div className="moment-photo-group"><figure className="moment-print" style={frameStyle}>
     <HoloCard sourceRef={canvas} revision={revision} enabled={!editing} radius={0} width={360} intensity={.3} glare={.18} edgeSparkle={.22} frame={0} tiltMax={6} hoverScale={1.015} preset="rainbow" idle={false} motion shadow={false} style={{width:'100%',aspectRatio:`${layout.width}/${layout.height}`}}>
      <canvas ref={canvas} className="moment-native-preview" aria-label={captionKey?`Your photo captioned ${captionKey}`:'Your captured photo'}/>
      {editing&&<textarea ref={input} className={`moment-inline-caption ${captionKey?'has-caption':''}`} style={inputStyle} aria-label="Write a caption on your photo" placeholder="Give this moment a name" value={caption} maxLength={120} rows={3} autoFocus onChange={event=>setCaption(event.target.value.replace(/\n/g,' '))} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();finish();}}} spellCheck={false}/>}
     </HoloCard>
-   </figure></div>
+   </figure>
+   {!editing&&<button ref={editButton} className="moment-edit-link" type="button" onClick={()=>{setPrepared(null);setEditing(true);setNotice('');}} disabled={!!working||submitted}>Edit caption</button>}
+   </div></div>
    {editing?<button ref={finishButton} className="moment-finish" type="button" onClick={finish}>Done writing</button>:<>
-    <button ref={editButton} className="moment-edit-link" type="button" onClick={()=>{setPrepared(null);setEditing(true);setNotice('');}} disabled={!!working||submitted}>Edit caption</button>
     <section className="moment-wall-invite" aria-labelledby="wall-invite-title">
      <img className="moment-wall-art" src={assetUrl('brand/wall-invitation.png')} alt=""/>
      <div><h2 id="wall-invite-title">Join the attendee wall</h2><p>Your photo and words on the big screens during breaks and send-off.</p></div>
