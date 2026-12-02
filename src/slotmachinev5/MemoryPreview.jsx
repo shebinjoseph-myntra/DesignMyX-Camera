@@ -8,6 +8,7 @@ import {canShareMoment,shareMoment,momentFile} from './momentSharing.js';
 import {addToAttendeeWall} from '../lib/attendeeWall.js';
 import {STATIC_PREVIEW,assetUrl} from '../lib/deployment.js';
 import {requestMotionAccess} from '../components/deviceTilt.js';
+import {reviewPrintWidth} from './reviewFit.js';
 import HoloCard from '../components/HoloCard.jsx';
 
 export default function MemoryPreview({photo,onDone}){
@@ -28,6 +29,28 @@ export default function MemoryPreview({photo,onDone}){
   update();window.visualViewport?.addEventListener('resize',update);window.visualViewport?.addEventListener('scroll',update);
   return()=>{window.visualViewport?.removeEventListener('resize',update);window.visualViewport?.removeEventListener('scroll',update);};
  },[]);
+ // Measure wrapped controls rather than guessing their height on small phones.
+ useLayoutEffect(()=>{
+  if(editing)return;
+  const panel=root.current,content=panel?.querySelector('.moment-content');if(!content)return;
+  const controls=[...content.children].filter(element=>!element.classList.contains('moment-print'));
+  let frame=0;
+  const fit=()=>{
+   const style=getComputedStyle(content),paddingX=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
+   const occupied=controls.reduce((height,element)=>{
+    if(!element.getClientRects().length)return height;
+    const css=getComputedStyle(element);
+    return height+element.getBoundingClientRect().height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);
+   },parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));
+   const width=reviewPrintWidth({viewportHeight:Math.min(panel.clientHeight,window.visualViewport?.height||innerHeight),contentWidth:content.clientWidth-paddingX,occupiedHeight:occupied,aspect:layout.width/layout.height});
+   // If very large accessibility text leaves no room, retain a small preview and allow scrolling.
+   panel.style.setProperty('--review-print-width',`${Math.max(80,Math.floor(width))}px`);
+  };
+  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(fit);};
+  const observer=new ResizeObserver(schedule);observer.observe(panel);observer.observe(content);controls.forEach(element=>observer.observe(element));
+  fit();window.addEventListener('resize',schedule);
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);};
+ },[editing,layout]);
  useEffect(()=>{
   let active=true;
   const paint=()=>{

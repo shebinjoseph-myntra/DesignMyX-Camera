@@ -152,3 +152,17 @@ test('native direct review remains immediate when a flow has no print renderer',
  await completeNativeCapture({source:{width:640,height:480},width:640,height:480},{},{alive(){},wait:()=>{throw new Error('Unexpected delay');},onPhoto(){},onStage:stage=>stages.push(stage)});
  assert.deepEqual(stages,['CAPTURED','DONE']);
 });
+
+test('short-phone review reserves measured actions and only scales the display photo',async()=>{
+ const {reviewPrintWidth}=await import('../src/slotmachinev5/reviewFit.js');
+ for(const viewportHeight of [480,568,600,650,740,844])for(const aspect of [.52,.67,1.5]){
+  const occupiedHeight=300,contentWidth=288;
+  const width=reviewPrintWidth({viewportHeight,contentWidth,occupiedHeight,aspect});
+  assert.ok(width<=contentWidth);assert.ok(width/aspect+occupiedHeight<=viewportHeight-8+.01);
+ }
+ const common={viewportHeight:568,contentWidth:288,aspect:.6};
+ const normal=reviewPrintWidth({...common,occupiedHeight:280});
+ const wrapped=reviewPrintWidth({...common,occupiedHeight:360});
+ assert.ok(wrapped<normal,'Wrapped text/status reserves more room rather than hiding actions');
+ assert.equal(reviewPrintWidth({...common,occupiedHeight:600}),0);
+});
