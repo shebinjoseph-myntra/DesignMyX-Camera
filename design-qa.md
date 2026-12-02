@@ -1,6 +1,8 @@
 # Moments experience verification
 
-final result: blocked
+Current pass scope: first-fold action visibility on the review screen. Physical motion, installed social-app destinations and backend connectivity are not certified by this layout check.
+
+final result: passed
 
 Selected visual target: generated review mockup `exec-aa52f25f-6474-49dc-ade0-4460e28737e9.png`, plus the approved writing/review transition in `exec-eb59a436-b6a4-44fc-8b0c-40111ad8691c.png`. Subsequent requested behavior: supplied React Bits HoloCard effect, driven by device pitch/roll.
 
@@ -22,3 +24,14 @@ Remaining device checks: physical phone gyroscope and software keyboard behavior
 ## Follow-up: review control CSS correction
 
 User screenshot revealed the inherited `.spb button` reset (specificity 0,1,1) overrode the original single-class review controls (0,1,0), removing backgrounds and padding. Invitation/share/discard rules are now scoped under `.moment-editor` (at least 0,2,0), above that reset regardless of CSS loading order. Wall title/description and share label explicitly align left; Add has the filled pale-pink primary treatment; social/download tiles have subtle backgrounds; Discard has horizontal padding. The corrected fixture must include the actual `.spb` wrapper and shared camera stylesheet when rechecked. The format selector and Enable motion control are removed; moment downloads always encode full-resolution JPEG at 0.95. A required sensor permission request is tied to Done writing, never to an automatic effect. Build and automated tests verify source integrity; final visual/device checks remain as noted above.
+
+
+## Verified first-fold correction
+
+2026-12-02 follow-up: native Chrome became usable in a new dedicated test tab. Existing captured-photo tabs were left intact. The production component was rendered with the actual `.spb` / `.smv5` wrapper and shared camera/stage styles, in a local fictional-photo fixture. Its initial review state was seeded in the fixture only; no seeded state or test photo is included in the public app.
+
+Evidence: `/tmp/designmyx-card-qa/review-568-fixed.png` (390 × 568 CSS viewport) and `/tmp/designmyx-card-qa/review-480-fixed.png` (360 × 480 CSS viewport), both captured at 1280 × 768 including browser chrome and displayed beside the selected reference. The source image is 1024 × 1536; comparison images are scaled for review, not used as app UI. At both sizes the complete Instagram/X/download/Discard row is visibly inside the first fold. Also clicked Add in the Pages-mode fixture: the honest disconnected-wall status appeared, the photo shrank further, and the footer remained fully visible with no scrolling. No upload occurred. The keyboard and physical gyroscope remain device-specific checks, outside this layout correction.
+
+The earlier sizing failure is corrected structurally: the modal portals to the viewport, the footer is a separate non-shrinking sibling, and the photo's row uses `minmax(0,1fr)` rather than subtracting guessed heights from an expanding flow. Typography, left alignment, primary Add / tertiary actions, pale backgrounds, sharp native photo framing, and the requested copy were inspected in the combined screenshots. The invitation thumbnail is intentionally smaller in the compact layout. No actionable P0/P1/P2 finding remains for first-fold action visibility at these tested sizes.
+
+First-fold layout verification: passed. This does not retroactively certify physical-device motion, native social-app destinations or the still-disconnected backend. The earlier overall workflow verification limits remain recorded above.

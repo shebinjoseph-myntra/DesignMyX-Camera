@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {renderMomentCard,composeMomentCard,momentCardLayout} from './momentCard.js';
 import {momentCaptionLayout,normalizeMomentCaption} from './momentCaption.js';
@@ -29,27 +30,18 @@ export default function MemoryPreview({photo,onDone}){
   update();window.visualViewport?.addEventListener('resize',update);window.visualViewport?.addEventListener('scroll',update);
   return()=>{window.visualViewport?.removeEventListener('resize',update);window.visualViewport?.removeEventListener('scroll',update);};
  },[]);
- // Measure wrapped controls rather than guessing their height on small phones.
+ // The action footer has its own fixed-height row; the photo fills only the remaining slot.
  useLayoutEffect(()=>{
   if(editing)return;
-  const panel=root.current,content=panel?.querySelector('.moment-content');if(!content)return;
-  const controls=[...content.children].filter(element=>!element.classList.contains('moment-print'));
+  const panel=root.current,slot=panel?.querySelector('.moment-photo-space');if(!slot)return;
   let frame=0;
   const fit=()=>{
-   const style=getComputedStyle(content),paddingX=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
-   const occupied=controls.reduce((height,element)=>{
-    if(!element.getClientRects().length)return height;
-    const css=getComputedStyle(element);
-    return height+element.getBoundingClientRect().height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);
-   },parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));
-   const width=reviewPrintWidth({viewportHeight:Math.min(panel.clientHeight,window.visualViewport?.height||innerHeight),contentWidth:content.clientWidth-paddingX,occupiedHeight:occupied,aspect:layout.width/layout.height});
-   // If very large accessibility text leaves no room, retain a small preview and allow scrolling.
-   panel.style.setProperty('--review-print-width',`${Math.max(80,Math.floor(width))}px`);
+   const width=reviewPrintWidth({viewportHeight:slot.clientHeight,contentWidth:Math.max(0,slot.clientWidth-8),occupiedHeight:4,aspect:layout.width/layout.height});
+   panel.style.setProperty('--review-print-width',`${Math.floor(width)}px`);
   };
   const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(fit);};
-  const observer=new ResizeObserver(schedule);observer.observe(panel);observer.observe(content);controls.forEach(element=>observer.observe(element));
-  fit();window.addEventListener('resize',schedule);
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);};
+  const observer=new ResizeObserver(schedule);observer.observe(slot);fit();
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();};
  },[editing,layout]);
  useEffect(()=>{
   let active=true;
@@ -114,15 +106,15 @@ export default function MemoryPreview({photo,onDone}){
   catch(error){if(alive.current)setNotice(error.message||'Couldn’t submit your photo. Please try again.');}
   finally{busy.current=false;if(alive.current)setWorking('');}
  };
- return <section className={`mobile-result moment-result moment-editor ${editing?'is-editing':'is-reviewing'}`} ref={root} role="dialog" aria-modal="true" aria-labelledby="result-title" aria-busy={!!working}>
+ return createPortal(<section className={`mobile-result moment-result moment-editor ${editing?'is-editing':'is-reviewing'}`} ref={root} role="dialog" aria-modal="true" aria-labelledby="result-title" aria-busy={!!working}>
   <div className="moment-content">
    <header className="moment-heading"><h1 id="result-title">Your moment is ready.</h1></header>
-   <figure className="moment-print" style={frameStyle}>
+   <div className="moment-photo-space"><figure className="moment-print" style={frameStyle}>
     <HoloCard sourceRef={canvas} revision={revision} enabled={!editing} radius={0} width={360} intensity={.3} glare={.18} edgeSparkle={.22} frame={0} tiltMax={6} hoverScale={1.015} preset="rainbow" idle={false} motion shadow={false} style={{width:'100%',aspectRatio:`${layout.width}/${layout.height}`}}>
      <canvas ref={canvas} className="moment-native-preview" aria-label={captionKey?`Your photo captioned ${captionKey}`:'Your captured photo'}/>
      {editing&&<textarea ref={input} className={`moment-inline-caption ${captionKey?'has-caption':''}`} style={inputStyle} aria-label="Write a caption on your photo" placeholder="Give this moment a name" value={caption} maxLength={120} rows={3} autoFocus onChange={event=>setCaption(event.target.value.replace(/\n/g,' '))} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();finish();}}} spellCheck={false}/>}
     </HoloCard>
-   </figure>
+   </figure></div>
    {editing?<button ref={finishButton} className="moment-finish" type="button" onClick={finish}>Done writing</button>:<>
     <button ref={editButton} className="moment-edit-link" type="button" onClick={()=>{setPrepared(null);setEditing(true);setNotice('');}} disabled={!!working||submitted}>Edit caption</button>
     <section className="moment-wall-invite" aria-labelledby="wall-invite-title">
@@ -130,13 +122,14 @@ export default function MemoryPreview({photo,onDone}){
      <div><h2 id="wall-invite-title">Join the attendee wall</h2><p>Your photo and words on the big screens during breaks and send-off.</p></div>
      <button type="button" className="moment-wall-add" onClick={add} disabled={!!working||submitted}>{submitted?'Sent':working==='wall'?'Adding…':'Add'}</button>
     </section>
-    <div className="moment-share-section"><p>Share it on</p><div className="moment-share-row">
-     <div className="moment-share-icons">{[['instagram','Instagram'],['twitter-x','X']].map(([icon,label])=><button key={icon} type="button" className="moment-icon-action" aria-label={`Share photo to ${label}`} title={`Share photo to ${label}`} onClick={()=>share(label)} disabled={!prepared||!!working}><img src={assetUrl(`icons/${icon}.svg`)} alt=""/></button>)}
-     <button type="button" className="moment-icon-action" aria-label="Download photo" title="Download photo" onClick={download} disabled={!!working}><img src={assetUrl('icons/download.svg')} alt=""/></button></div>
-     <button type="button" className="moment-discard" onClick={onDone} disabled={!!working}>Discard</button>
-    </div></div>
+
    </>}
    <p className="moment-feedback" role="status" aria-live="polite">{working==='download'?'Preparing download…':notice||(!editing&&!prepared?'Preparing your photo…':'')}</p>
   </div>
- </section>;
+  {!editing&&<footer className="moment-share-section"><p>Share it on</p><div className="moment-share-row">
+     <div className="moment-share-icons">{[['instagram','Instagram'],['twitter-x','X']].map(([icon,label])=><button key={icon} type="button" className="moment-icon-action" aria-label={`Share photo to ${label}`} title={`Share photo to ${label}`} onClick={()=>share(label)} disabled={!prepared||!!working}><img src={assetUrl(`icons/${icon}.svg`)} alt=""/></button>)}
+     <button type="button" className="moment-icon-action" aria-label="Download photo" title="Download photo" onClick={download} disabled={!!working}><img src={assetUrl('icons/download.svg')} alt=""/></button></div>
+     <button type="button" className="moment-discard" onClick={onDone} disabled={!!working}>Discard</button>
+    </div></footer>}
+ </section>,document.body);
 }
