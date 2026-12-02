@@ -3,9 +3,12 @@ import {drawMomentCaption} from './momentCaption.js';
 import {loadMomentBrand,drawMomentSignature} from './momentBrand.js';
 import {loadCaptionFont} from '../slotmachine/shared/polaroidCaption.js';
 /** Display-only scaling is optional. Downloads always call this with native source dimensions. */
+export function momentCardLayout(source){
+ return polaroidLayout({width:source.naturalWidth||source.width,height:source.naturalHeight||source.height},{footerRatio:.34});
+}
 export function renderMomentCard(canvas,source,caption='',displayWidth,{capturedAt,logo}={}){
  const width=source.naturalWidth||source.width,height=source.naturalHeight||source.height;
- const layout=polaroidLayout({width,height},{footerRatio:.34}),scale=displayWidth?Math.min(1,displayWidth/layout.width):1;
+ const layout=momentCardLayout(source),scale=displayWidth?Math.min(1,displayWidth/layout.width):1;
  canvas.width=Math.round(layout.width*scale);canvas.height=Math.round(layout.height*scale);
  const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);
  ctx.fillStyle='#fffefa';ctx.fillRect(0,0,layout.width,layout.height);

@@ -87,3 +87,34 @@ test('capture time is deterministic across edits and invalid timestamps never be
  renderMomentCard(canvas,source,'Another caption',640,{capturedAt});assert.equal(ctx.words.at(-1),first);
  assert.match(first,/1 DEC 2026/);assert.equal(momentTimestamp(undefined),'');
 });
+
+test('phone tilt is relative, bounded and rotates with screen orientation',async()=>{
+ const {mapDeviceTilt}=await import('../src/components/deviceTilt.js');
+ const first=mapDeviceTilt({beta:72,gamma:4},null,0);assert.equal(first.x,.5);assert.equal(first.y,.5);
+ const moved=mapDeviceTilt({beta:82,gamma:14},first.origin,0);assert.ok(moved.x>.5&&moved.y>.5);
+ const capped=mapDeviceTilt({beta:-90,gamma:100},first.origin,0);assert.ok(capped.x<=1&&capped.y>=0);
+ assert.equal(mapDeviceTilt({beta:null,gamma:0},null),null);
+ const rotated=mapDeviceTilt({beta:82,gamma:14},first.origin,90);assert.equal(rotated.x,.5);assert.equal(rotated.y,.5);
+ const sideways=mapDeviceTilt({beta:92,gamma:14},rotated.origin,90);assert.ok(sideways.x>.5);assert.ok(Math.abs(sideways.y-.5)<.001);
+ const wrap=mapDeviceTilt({beta:-175,gamma:0},{beta:175,gamma:0,angle:0});assert.ok(wrap.y>.5&&wrap.y<1);
+});
+
+test('sensor permission is requested only explicitly and denial falls back safely',async()=>{
+ const {requestMotionAccess,motionPermissionNeeded}=await import('../src/components/deviceTilt.js');
+ let requests=0;const env={DeviceOrientationEvent:{requestPermission:async()=>{requests++;return 'denied';}}};
+ assert.equal(motionPermissionNeeded(env),true);assert.equal(requests,0);
+ assert.equal(await requestMotionAccess(env),false);assert.equal(requests,1);
+ assert.equal(await requestMotionAccess({}),true);
+ assert.equal(await requestMotionAccess({DeviceOrientationEvent:{requestPermission:async()=>{throw new Error('Denied');}}}),false);
+});
+
+test('native photo sharing is feature-detected and passes the actual photo file without a target URL',async()=>{
+ const {canShareMoment,shareMoment,momentFile}=await import('../src/slotmachinev5/momentSharing.js');
+ const file=momentFile({blob:new Blob(['photo'],{type:'image/jpeg'}),extension:'jpg'},123);
+ assert.equal(file.name,'my-moment-123.jpg');assert.equal(file.type,'image/jpeg');
+ let shared;const nav={canShare:data=>data.files[0]===file,share:async data=>{shared=data;}};
+ assert.equal(canShareMoment(file,nav),true);assert.equal(shared,undefined);
+ await shareMoment(file,nav);assert.deepEqual(shared,{files:[file]});
+ assert.equal(canShareMoment(file,{}),false);
+ assert.equal(canShareMoment(file,{share(){},canShare(){throw new Error('Blocked');}}),false);
+});

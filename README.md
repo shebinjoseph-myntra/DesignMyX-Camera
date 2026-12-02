@@ -1,6 +1,6 @@
 # DesignMyX Camera
 
-A floating mobile camera for capturing moments, writing a personal caption and downloading a Polaroid. The repository also includes the separate event-wall/backend tools. The current guest flow is caption, download and done.
+A floating mobile camera for capturing moments, writing a personal caption and downloading a Polaroid. The repository also includes the separate event-wall/backend tools. The current guest flow is write on the Polaroid, finish the caption, then review, download/share or discard.
 
 ## Live frontend preview on GitHub Pages
 
@@ -16,9 +16,9 @@ Pushes to `main` automatically rebuild and publish this frontend through the **D
 - Choose **No delay**, 1, 2, 3, 4, 5 or 10 seconds in the top-right timer or the machine selector.
 - Use the top-right camera icon to switch front/back cameras. A missing rear camera restores the working front camera. Front preview/export are mirrored; rear preview/export are not.
 - Capture opens the caption editor directly. Type a thought or your name; the Polaroid preview and download use the same display font and words. The left-aligned caption sits above a small capture date/time (in the capturing device’s local time zone) and a tilted official DesignMYX logo sticker in the white footer. The capture time stays fixed while editing. Download defaults to high-quality JPG (quality 0.95) for smaller files, with lossless PNG available in the format selector; Done returns to the camera.
-- The result screen has no attendee submission form or storage notice. AR is optional and defaults off in this moments version; enable it in operator settings if needed.
+- The review includes the attendee-wall invitation. On GitHub Pages, Add explains that submissions are not connected and never reports a false success. In a separately hosted Node edition it explicitly submits the finished card for moderation. AR is optional and defaults off in this moments version; enable it in operator settings if needed.
 
-Countdowns use an absolute deadline, so delayed callbacks do not add seconds. The native captured canvas goes straight into review: no PNG serialization, font wait or print animation is on the capture-to-review path. Encoding happens only on Download. Camera compositing and the 3D scene pause while the editor is open.
+Countdowns use an absolute deadline, so delayed callbacks do not add seconds. The native captured canvas goes straight into the editor: no PNG serialization, font wait or print animation is on the capture-to-editor path. A share-ready JPG is prepared after Done writing; lossless PNG is encoded only on download. Camera compositing and the 3D scene pause while the editor is open.
 
 ## Lightweight ribbon preview trial
 
@@ -114,3 +114,13 @@ The pre-commit guard is enabled by `npm run setup:git`; GitHub Actions also chec
 | Shared API and persistence | `server/index.mjs` |
 
 The moments card uses the actual capture date/time, rather than a preset event date. The separate legacy wall print template retains its configured event date. Brand assets and font licenses are documented in [third-party notices](NOTICE.md).
+
+## Polaroid editor and review
+
+The caption field is borderless and lives directly on the white Polaroid footer. It receives focus on opening; the browser controls whether its software keyboard opens automatically. The faint placeholder is an editing hint and is never included in downloads. Done writing (or Enter) opens review, and Edit caption returns to writing. Viewport sizing keeps controls usable with the keyboard; long content remains scrollable.
+
+The supplied HoloCard effect runs only in review. Phone pitch/roll controls its tilt/light with a neutral holding position and bounded motion; there is no idle drift. Some browsers require the guest to tap Enable motion. Desktop pointer interaction remains supported. Reduced motion disables movement, hidden/offscreen views pause, and the unmodified canvas remains visible if WebGL cannot render. Rendering is capped at 30 draws per second and a 900px longest display edge. Downloads, shares and wall submissions use the clean native-resolution compositor, without the holographic screen effect.
+
+Instagram and X buttons open the device's native file-sharing sheet when available; websites cannot choose the destination app or guarantee it is installed/listed. The guest chooses the destination and confirms posting. Unsupported browsers show download-and-attach guidance, and cancellations are not presented as errors. No social login or background posting is used.
+
+The attendee-wall Add action is available only after Done writing, separate from downloading and social sharing. Pages still has no upload backend. In the Node edition, the final composed JPG is submitted pending moderator approval, using the guest caption as its wall label (or a neutral label for an empty caption); retries reuse a submission ID. Once sent, editing is locked to avoid implying an already-submitted card changed. No laptop service or tunnel is started by the web UI.

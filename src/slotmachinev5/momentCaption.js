@@ -1,7 +1,7 @@
 export const normalizeMomentCaption=value=>Array.from(String(value||'').replace(/\s+/g,' ').trim()).slice(0,120).join('');
 /** Same display typeface as the existing Polaroid title, with only the guest's words. */
-export function drawMomentCaption(ctx,{width,top,bottom,caption,left=width*.065}){
- const text=normalizeMomentCaption(caption);if(!text)return;
+export function momentCaptionLayout(ctx,{width,top,bottom,caption,left=width*.065}){
+ const text=normalizeMomentCaption(caption);if(!text)return {size:width*.086,lines:[],left,firstY:top+bottom*.48};
  ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#161218';
  let size=width*.086,lines=[];
  for(let attempt=0;attempt<30;attempt++){
@@ -18,6 +18,14 @@ export function drawMomentCaption(ctx,{width,top,bottom,caption,left=width*.065}
  size=Math.min(size,bottom*.7/(lines.length*1.16));
  ctx.font=`900 ${size}px "Booth Display","Arial Black",sans-serif`;
  const step=size*1.16,center=top+bottom*.48;
- lines.forEach((line,index)=>ctx.fillText(line,left,center+(index-(lines.length-1)/2)*step));
  ctx.restore();
+ return {size,lines,left,firstY:center-(lines.length-1)/2*step};
+}
+
+export function drawMomentCaption(ctx,options){
+ const layout=momentCaptionLayout(ctx,options);
+ ctx.save();ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#161218';
+ ctx.font=`900 ${layout.size}px "Booth Display","Arial Black",sans-serif`;
+ layout.lines.forEach((line,index)=>ctx.fillText(line,layout.left,layout.firstY+index*layout.size*1.16));
+ ctx.restore();return layout;
 }
