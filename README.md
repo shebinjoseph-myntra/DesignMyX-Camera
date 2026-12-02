@@ -2,6 +2,10 @@
 
 A floating mobile camera for capturing moments, writing a personal caption and downloading a Polaroid. The repository also includes the separate event-wall/backend tools. The current guest flow is write on the Polaroid, finish the caption, then review, download/share or discard.
 
+## Hosting team: start here
+
+**The complete camera → pending moderation → approved wall application is included.** No new backend needs to be written for a single-instance deployment. Clone the whole repository and follow **[HOSTING.md](HOSTING.md)** for configuration, the three entry URLs, storage and a pre-event acceptance check. The existing GitHub Pages site is the separate frontend-only preview.
+
 ## Live frontend preview on GitHub Pages
 
 - Camera: https://shebinjoseph-myntra.github.io/DesignMyX-Camera/
@@ -51,11 +55,13 @@ Use **Node 24 LTS**. From this repository's root:
 ```sh
 npm ci
 npm run setup:git
+cp .env.example .env
+# Configure .env for your machine or host.
 npm run build
 npm start
 ```
 
-- Camera: http://localhost:8080/
+- Camera: http://localhost:8080/ (also `/camera`)
 - Event screen: http://localhost:8080/wall
 - Moderation: http://localhost:8080/moderate
 

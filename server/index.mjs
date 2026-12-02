@@ -163,7 +163,7 @@ export function createApp({ dataDir=process.env.DATA_DIR || path.join(project,'d
         if(!record || record.status!=='approved' || (match[2]?record.thumbExt:record.ext)!==match[3])return json(res,404,{message:'Photo not found.'});
         return serveFile(req,res,store.file(record,!!match[2]));
       }
-      if(['/', '/wall','/wall/','/moderate','/moderate/'].includes(pathname))return serveFile(req,res,path.join(distDir,'index.html'));
+      if(['/', '/camera','/camera/','/wall','/wall/','/moderate','/moderate/'].includes(pathname))return serveFile(req,res,path.join(distDir,'index.html'));
       const file=path.resolve(distDir,'.'+decodeURIComponent(pathname));
       if(!file.startsWith(path.resolve(distDir)+path.sep))return json(res,404,{message:'Not found.'});
       return serveFile(req,res,file);

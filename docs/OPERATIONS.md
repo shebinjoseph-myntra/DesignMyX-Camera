@@ -6,15 +6,15 @@ This repository contains the application source. Clone it for development or dep
 
 1. Scan your event QR pointing to the final HTTPS domain root.
 2. Start the floating V5 camera, allow camera access, then tap its yellow shutter again.
-3. Download the Polaroid if desired. Enter a name and submit to the attendee wall.
+3. Write a caption on the Polaroid, then choose **Done writing**. Download/share if desired, or explicitly select **Add** in the attendee-wall invitation. The finished photo and caption are submitted together.
 4. The photo enters **Awaiting approval**. It is not publicly visible until an event moderator approves it.
-5. Done closes the result without changing its submission status. A guest can withdraw their submission while their result is still open.
+5. **Discard** closes the result. Closing after a successful submission does not withdraw it; the moderator can hide it. Closing without Add sends nothing. The backend also provides an owner-token withdrawal endpoint for integrations; the current moments UI does not expose it.
 
 Only submitted photos are uploaded. Photos from guests who only download or finish stay on their own device.
 
 ## URLs
 
-- `/` — guest camera. Make your printed event QR point here.
+- `/` (or `/camera`) — guest camera. Make your printed event QR point here.
 - `/wall` — event display; follows settings saved by moderators.
 - `/wall?layout=myx` — centre-logo layout override for this screen.
 - `/wall?layout=gallery` — photo-grid layout override for this screen.
@@ -95,7 +95,7 @@ Alternatively export `MODERATOR_KEY` before starting Compose. The image runs as 
 - `DATA_DIR`: defaults to the package's `data` directory. Keep this outside the public frontend directory.
 - `MAX_PHOTOS`: defaults to 2000 total submissions, including pending and hidden photos.
 - `MODERATOR_KEY`: optional shared moderator code; at least 12 characters.
-- The Node server reads environment variables, not an automatically loaded `.env` file. Compose also supports environment substitution.
+- `npm start` loads `.env` if present; host environment variables take precedence. Copy `.env.example` to `.env` and configure it. Direct `node server/index.mjs` and Docker read their runtime environment; Compose also supports environment substitution.
 - Each original is limited to 8 MB; each thumbnail to 512 KB. Provision storage for your guest count and keep backups of `DATA_DIR`.
 - Default title/date and floating camera placement are in `src/slotmachinev5/SlotMachineV5.jsx`. The preserved V5 caption date is 26 November 2026; set your event date before the final build.
 - New Polaroids use bundled Archivo event lettering. Previously saved images retain their original caption artwork.

@@ -28,6 +28,19 @@ async function signIn(f) {
 }
 const change=(cookie,status)=>({method:'PATCH',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({status})});
 
+test('camera, moderation and wall entry URLs are served together without exposing runtime storage',async()=>{
+  const f=await fixture();
+  try{
+    for(const route of ['/','/camera','/camera/','/wall','/wall/','/moderate','/moderate/']){
+      const response=await f.request(route);
+      assert.equal(response.status,200,route);assert.match(response.headers.get('content-type'),/text\/html/);
+      assert.equal(await response.text(),'<html>V5</html>');
+    }
+    for(const route of ['/data/.moderator-key','/.env','/server/index.mjs'])assert.equal((await f.request(route)).status,404);
+    assert.equal((await f.request('/api/moderator/attendees')).status,401);
+  }finally{await f.cleanup();}
+});
+
 test('moderation gates metadata and originals/thumbnails, persists decisions, and protects moderator routes',async()=>{
   const f=await fixture(1),submission=payload();
   try{

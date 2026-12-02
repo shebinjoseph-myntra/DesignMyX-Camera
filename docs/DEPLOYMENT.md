@@ -1,5 +1,7 @@
 # Portable deployment and automatic updates
 
+Start with the concise [hosting handoff](../HOSTING.md). The camera, moderation UI, wall and file-storage backend are already connected in the normal Node build.
+
 ## What the hosting team needs
 
 Connect `shebinjoseph-myntra/DesignMyX-Camera`, branch **`main`**, to a Docker-capable web-service host. The same repository also supports ordinary Node hosting:
@@ -38,7 +40,7 @@ Set production secrets through the hosting platform. Do not put them in Git, Doc
 
 ## HTTPS and routing
 
-Route **all** paths to the Node service, including `/wall`, `/moderate`, `/api/*`, `/photos/*` and static assets. Allow request bodies of at least 12 MB. Forward the HTTPS scheme as `X-Forwarded-Proto: https` when TLS terminates at a reverse proxy. This marks moderator session cookies Secure. Allow the site's camera for itself.
+Route **all** paths to the Node service, including `/camera`, `/wall`, `/moderate`, `/api/*`, `/photos/*` and static assets. Allow request bodies of at least 12 MB. Forward the HTTPS scheme as `X-Forwarded-Proto: https` when TLS terminates at a reverse proxy. This marks moderator session cookies Secure. Allow the site's camera for itself.
 
 Phone camera access requires HTTPS. `localhost` works for desktop checks; plain HTTP on a phone's LAN-IP URL will not work. Do not use GitHub Pages or an equivalent static-only deployment for this backend-backed wall.
 
